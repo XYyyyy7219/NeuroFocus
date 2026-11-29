@@ -1,5 +1,6 @@
 """Modeless, optional laboratory window owned by the 2D sky."""
-from PySide6.QtCore import Qt, QTimer, QSignalBlocker
+from PySide6.QtCore import Qt, QTimer, QSignalBlocker, QEvent
+from PySide6.QtGui import QVector3D
 from .cosmos_catalog import Catalog, FORMS
 from .cosmos_volume import Volume
 from PySide6.QtWidgets import (QComboBox, QDialog, QHBoxLayout, QLabel, QPushButton,
@@ -12,8 +13,10 @@ class CosmosDialog(QDialog):
         super().__init__(parent)
         self.archive_mode = rows is not None
         self.catalog = None
+        self.labels = []
+        self.star_index = 0
         self.setAttribute(Qt.WA_DeleteOnClose)
-        self.setWindowTitle("NeuroFocus · 三维星图预览")
+        self.setWindowTitle("NeuroFocus · 学习宇宙")
         self.resize(1000,710)
         self.setMinimumSize(660,430)
         self.setStyleSheet("""
@@ -30,7 +33,7 @@ class CosmosDialog(QDialog):
         layout.setSpacing(0)
         header = QHBoxLayout()
         header.setContentsMargins(14,9,14,9)
-        title = QLabel("三维星图")
+        title = QLabel("学习宇宙" if self.archive_mode else "三维星图")
         title.setObjectName("title")
         header.addWidget(title)
         self.scene = QComboBox()
@@ -39,6 +42,13 @@ class CosmosDialog(QDialog):
             self.scene.addItems(["旋臂星系","恒星近景"])
         header.addWidget(self.scene)
         header.addStretch()
+        self.observe = QPushButton("观测恒星")
+        self.observe.clicked.connect(self.observe_star)
+        self.motion = QPushButton("星面动态")
+        self.motion.setCheckable(True)
+        for control in (self.observe,self.motion):
+            header.addWidget(control)
+            control.setVisible(self.archive_mode)
         self.quality = QComboBox()
         self.quality.setAccessibleName("预览画质")
         self.quality.addItems(["低画质","中画质","高画质"])
@@ -53,6 +63,8 @@ class CosmosDialog(QDialog):
         self.canvas = QStackedWidget()
         self.view = CosmosView()
         self.canvas.addWidget(self.view)
+        self.view.camera_changed.connect(self.reposition_labels)
+        self.motion.toggled.connect(self.view.set_motion)
         self.error = QLabel()
         self.error.setWordWrap(True)
         self.error.setAlignment(Qt.AlignCenter)
@@ -64,7 +76,8 @@ class CosmosDialog(QDialog):
         self.source = QLabel()
         footer.addWidget(self.source)
         footer.addStretch()
-        footer.addWidget(QLabel("左拖旋转   右拖平移   滚轮缩放"))
+        footer.addWidget(QLabel("亮点为活动，云气为尘埃    ·    左拖旋转   右拖平移   滚轮缩放"
+                               if self.archive_mode else "左拖旋转   右拖平移   滚轮缩放"))
         layout.addLayout(footer)
         self.scene.currentIndexChanged.connect(self.set_scene)
         self.quality.currentIndexChanged.connect(self.view.set_quality)
@@ -92,14 +105,87 @@ class CosmosDialog(QDialog):
     def load_volume(self,reframe):
         key = self.scene.currentData()
         v = Volume.build(self.catalog,key)
+        old = self.view.anchor
+        if old and not reframe:
+            updated = self.catalog.stars.get(old.key)
+            if updated is None or (key is not None and updated.activity.tag!=key):
+                reframe = True
+            else:
+                self.view.orbit.target += QVector3D(*updated.position)-QVector3D(*old.position)
+                self.view.anchor = updated
         self.view.set_volume(v,reframe)
+        self.observe.setEnabled(bool(v.stars))
+        self.rebuild_labels(key)
+        self.star_index = 0
         origin = "隔离演示档案" if self.parent().property("fixture") else "学习档案"
         if not v.stars:
             self.source.setText(origin+" · 当前范围还没有学习活动")
         else:
             prefix = FORMS[self.catalog.galaxies[key].form] if key is not None else f"{len(self.catalog.galaxies)} 个学科"
             self.source.setText(f"{origin} · {prefix} · {len(v.stars):,} 次活动")
+        self.scope_summary = self.source.text()
+        self.reposition_labels()
         self.view.setFocus()
+
+    def observe_star(self):
+        stars = self.view.volume.stars
+        if stars:
+            star = stars[self.star_index%len(stars)]
+            self.star_index += 1
+            self.view.focus_star(star)
+            self.view.setFocus()
+
+    def rebuild_labels(self,tag):
+        for widget,_ in self.labels:
+            widget.hide()
+            widget.deleteLater()
+        self.labels = []
+        if tag is not None:
+            return
+        for key,galaxy in list(self.catalog.galaxies.items())[:24]:
+            members = self.catalog.by_tag[key]
+            center = tuple(sum(s.position[i] for s in members)/len(members) for i in range(3))
+            widget = QLabel(galaxy.name+"  ·  "+str(len(members)),self.view)
+            widget.setTextFormat(Qt.PlainText)
+            widget.setAttribute(Qt.WA_TransparentForMouseEvents)
+            widget.setStyleSheet("color:#c9c5b9;background:rgba(12,18,28,145);padding:1px 4px;font-size:11px;")
+            widget.adjustSize()
+            self.labels.append((widget,QVector3D(*center)))
+
+    def reposition_labels(self):
+        star = self.view.anchor
+        if self.archive_mode:
+            self.observe.setText("下一颗" if star else "观测恒星")
+            self.motion.setEnabled(star is not None)
+            if star:
+                a = star.activity
+                label = star.topic or self.catalog.galaxies[a.tag].name
+                self.source.setText(f"{a.day}  ·  {label}  ·  {a.ms/60000:.1f} 分钟  ·  {a.mode_name}")
+            elif self.view.volume is not None and hasattr(self,"scope_summary"):
+                self.source.setText(self.scope_summary)
+        if not self.labels:
+            return
+        width,height = self.view.width(),self.view.height()
+        mat = self.view.orbit.matrix(width,height)
+        occupied = []
+        for widget,center in self.labels:
+            p = mat.map(center)
+            widget.move(round((1+p.x())*width*.5+7),round((1-p.y())*height*.5+10))
+            rect = widget.geometry()
+            show = (not star and -1.<p.z()<1. and self.view.rect().contains(rect)
+                    and not any(rect.intersects(other) for other in occupied))
+            widget.setVisible(show)
+            if show: occupied.append(rect)
+
+    def resizeEvent(self,event):
+        super().resizeEvent(event)
+        if self.labels:
+            QTimer.singleShot(0,self,self.reposition_labels)
+
+    def changeEvent(self,event):
+        super().changeEvent(event)
+        if event.type()==QEvent.WindowStateChange and hasattr(self,"view"):
+            self.view.sync_motion()
 
     def set_scene(self, index):
         if self.archive_mode:

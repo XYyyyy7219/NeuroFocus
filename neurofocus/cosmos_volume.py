@@ -2,9 +2,21 @@
 from array import array
 from dataclasses import dataclass
 from math import dist, sqrt
+from functools import lru_cache
 from random import Random
 from .cosmos_catalog import seed, shape_sample
 from .cosmos_scene import background_vertices
+
+
+@lru_cache(maxsize=1)
+def archive_background():
+    data = array("f")
+    data.frombytes(background_vertices())
+    packed = array("f")
+    for index in range(0,len(data),7):
+        packed.extend(data[index:index+7])
+        packed.append(0.)
+    return packed.tobytes()
 
 
 @dataclass(slots=True)
@@ -19,9 +31,9 @@ class Volume:
     def build(cls, catalog, tag=None):
         stars = list(catalog.stars.values()) if tag is None else catalog.by_tag.get(tag,[])
         points = array("f")
-        points.frombytes(background_vertices())
+        points.frombytes(archive_background())
         for s in stars:
-            points.extend((*s.position,*s.color,2*s.radius))
+            points.extend((*s.position,*s.color,2*s.radius,s.surface_seed))
         galaxy_ids = catalog.galaxies if tag is None else (tag,)
         dust_count = 0
         for key in galaxy_ids:
@@ -34,7 +46,7 @@ class Volume:
                 p = shape_sample(galaxy.form,rng)
                 cold = rng.random()<.61
                 color = (.062,.099,.145) if cold else (.16,.087,.052)
-                points.extend((*galaxy.to_world(p),*color,rng.uniform(.6,1.8)))
+                points.extend((*galaxy.to_world(p),*color,rng.uniform(.6,1.8),0.))
             dust_count += grains
         if stars:
             bounds = [(min(s.position[i] for s in stars),max(s.position[i] for s in stars)) for i in range(3)]

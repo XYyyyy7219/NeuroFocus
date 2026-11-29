@@ -57,6 +57,23 @@ void main() {
 }
 """
 
+from .cosmos_stellar_gl import NOISE
+
+ARCHIVE_SKY = "#version 330 core\n" + RAYS + NOISE + """
+void main(){
+    vec3 d=rayDirection();
+    vec3 p=d*4.8+vec3(9.,4.,17.);
+    float flow=cloud(p)+.42*cloud(2.3*p)+.15*cloud(5.1*p);
+    float band=d.y+.46*d.x+.18*sin(3.*d.z)+.53;
+    float veil=exp(-band*band*11.)*smoothstep(.39,1.06,flow);
+    float dark=exp(-abs(band+.087*sin(8.*d.x+flow*1.9))*10.);
+    float filaments=cloud(p*9.+3.*flow);
+    vec3 gas=mix(vec3(.10,.14,.20),vec3(.19,.12,.089),smoothstep(.55,.94,cloud(p*.76)));
+    vec3 sky=vec3(.013,.021,.037)+gas*veil*(.28+.72*filaments)*(1.-.79*dark);
+    color=vec4(sky,1.);
+}
+"""
+
 SURFACE_FRAGMENT = "#version 330 core\n" + RAYS + """
 uniform int detail;
 float hash3(vec3 v) {

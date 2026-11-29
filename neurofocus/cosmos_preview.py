@@ -1,8 +1,8 @@
-"""Opt-in OpenGL technical preview. All displayed bodies are synthetic samples."""
+"""Opt-in OpenGL technical preview. Archive data and the gate A synthetic benchmark share a viewport."""
 from math import radians, tan
 from time import perf_counter
 
-from PySide6.QtCore import Qt, Signal
+from PySide6.QtCore import Qt, Signal, QTimer
 from PySide6.QtGui import QSurfaceFormat, QVector3D
 from PySide6.QtOpenGL import QOpenGLBuffer, QOpenGLShader, QOpenGLShaderProgram, QOpenGLVertexArrayObject
 from PySide6.QtOpenGLWidgets import QOpenGLWidget
@@ -10,6 +10,7 @@ from shiboken6 import delete
 
 from .cosmos_scene import DUST_COUNTS, ENV_COUNTS, FOV, Orbit, SAMPLE_COUNT, STRIDE, sample_volume
 from . import cosmos_shaders as shaders
+from . import cosmos_stellar_gl as stellar
 
 GL_POINTS, GL_TRIANGLES, GL_FLOAT = 0, 4, 0x1406
 GL_BLEND, GL_PROGRAM_POINT_SIZE = 0x0BE2, 0x8642
@@ -18,6 +19,7 @@ GL_ONE, GL_ONE_MINUS_SRC_COLOR, GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA = 1, 0x0301
 
 class CosmosView(QOpenGLWidget):
     failed = Signal(str)
+    camera_changed = Signal()
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -25,6 +27,7 @@ class CosmosView(QOpenGLWidget):
         fmt.setVersion(3, 3)
         fmt.setProfile(QSurfaceFormat.CoreProfile)
         fmt.setSamples(0)
+        fmt.setDepthBufferSize(24)
         self.setFormat(fmt)
         self.setFocusPolicy(Qt.StrongFocus)
         self.setAccessibleName("三维实验视口")
@@ -40,6 +43,13 @@ class CosmosView(QOpenGLWidget):
         self.buffer = self.vao = None
         self.last_pointer = None
         self.init_ms = 0.
+        self.anchor = None
+        self.animation = QTimer(self)
+        self.animation.setInterval(41)
+        self.animation.timeout.connect(self.update)
+        self.moving_surface = False
+        self.animation_time = 0.
+        self.running_since = None
 
     def initializeGL(self):
         began = perf_counter()
@@ -51,13 +61,18 @@ class CosmosView(QOpenGLWidget):
         try:
             if ctx.format().version() < (3, 3):
                 raise RuntimeError("需要桌面 OpenGL 3.3")
-            for name, vertex, fragment in (
+            programs = [
                 ("points", shaders.POINT_VERTEX, shaders.POINT_FRAGMENT),
-                ("sky", shaders.SCREEN_VERTEX, shaders.SKY_FRAGMENT),
+                ("sky", shaders.SCREEN_VERTEX, shaders.ARCHIVE_SKY if self.volume is not None else shaders.SKY_FRAGMENT),
                 ("surface", shaders.SCREEN_VERTEX, shaders.SURFACE_FRAGMENT),
-            ):
+            ]
+            if self.volume is not None:
+                programs.append(("stellar",stellar.VERTEX,stellar.FRAGMENT))
+            for name, vertex, fragment in programs:
                 program = QOpenGLShaderProgram(self)
                 self.programs[name] = program
+                if name=="stellar" and not program.addShaderFromSourceCode(QOpenGLShader.Geometry,stellar.GEOMETRY):
+                    raise RuntimeError(program.log())
                 if not (program.addShaderFromSourceCode(QOpenGLShader.Vertex, vertex)
                         and program.addShaderFromSourceCode(QOpenGLShader.Fragment, fragment)
                         and program.link()):
@@ -76,9 +91,13 @@ class CosmosView(QOpenGLWidget):
             self.pending_upload = False
             points = self.programs["points"]
             points.bind()
-            for index, offset, size in ((0,0,3),(1,3,3),(2,6,1)):
+            fields = [(0,0,3),(1,3,3),(2,6,1)]
+            if self.volume is not None:
+                fields.append((3,7,1))
+            stride = (8 if self.volume is not None else STRIDE)*4
+            for index, offset, size in fields:
                 points.enableAttributeArray(index)
-                points.setAttributeBuffer(index, GL_FLOAT, offset*4, size, STRIDE*4)
+                points.setAttributeBuffer(index, GL_FLOAT, offset*4, size, stride)
             points.release()
             self.vao.release()
             self.buffer.release()
@@ -126,6 +145,7 @@ class CosmosView(QOpenGLWidget):
             self.buffer.release()
             self.pending_upload = False
         self.gl.glDisable(GL_BLEND)
+        self.gl.glDisable(0x0B71)  # GL_DEPTH_TEST
         self.screen_pass("sky",width/height)
         self.gl.glEnable(GL_BLEND)
         # Bounded accumulation protects the dense edge-on nucleus on an 8-bit target.
@@ -141,16 +161,74 @@ class CosmosView(QOpenGLWidget):
             count = len(self.volume.stars) if self.volume is not None else SAMPLE_COUNT
             grains = (self.volume.dust_count*(self.quality+1)//3 if self.volume is not None
                       else DUST_COUNTS[self.quality])
-            self.gl.glDrawArrays(GL_POINTS, ENV_COUNTS[-1], count)
+            if self.volume is None:
+                self.gl.glDrawArrays(GL_POINTS, ENV_COUNTS[-1], count)
             self.gl.glUniform1i(dust, 1)
             self.gl.glDrawArrays(GL_POINTS, ENV_COUNTS[-1]+count, grains)
         points.release()
+        if self.volume is not None:
+            self.draw_archive_stars(width,height)
         if self.close_up:
             self.gl.glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA)
             self.screen_pass("surface",width/height)
         self.gl.glDisable(GL_BLEND)
         self.vao.release()
         self.frames += 1
+
+    def draw_archive_stars(self,width,height):
+        p = self.programs["stellar"]
+        p.bind()
+        radial,right,up = self.orbit.basis()
+        eye = self.orbit.target+radial*self.orbit.distance
+        for key,value in (("viewProjection",self.orbit.matrix(width,height)),("eye",eye),
+                          ("radial",radial),("rightAxis",right),("upAxis",up)):
+            p.setUniformValue(p.uniformLocation(key),value)
+        gl = self.gl
+        gl.glUniform2f(p.uniformLocation("viewport"),width,height)
+        gl.glUniform1f(p.uniformLocation("focalPixels"),height/(2*tan(radians(FOV/2))))
+        gl.glUniform1i(p.uniformLocation("detail"),self.quality)
+        elapsed = perf_counter()-self.running_since if self.running_since is not None else 0.
+        gl.glUniform1f(p.uniformLocation("seconds"),self.animation_time+elapsed)
+        loc = p.uniformLocation("diskPass")
+        gl.glUniform1i(loc,0)
+        gl.glDrawArrays(GL_POINTS,ENV_COUNTS[-1],len(self.volume.stars))
+        gl.glEnable(0x0B71)
+        gl.glClear(0x0100)  # GL_DEPTH_BUFFER_BIT
+        gl.glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA)
+        gl.glUniform1i(loc,1)
+        gl.glDrawArrays(GL_POINTS,ENV_COUNTS[-1],len(self.volume.stars))
+        gl.glDisable(0x0B71)
+        p.release()
+
+    def set_motion(self,on):
+        self.moving_surface = on
+        self.sync_motion()
+
+    def sync_motion(self):
+        active = (self.moving_surface and self.isVisible() and not self.window().isMinimized()
+                  and self.anchor is not None and not self.failure)
+        if active and not self.animation.isActive():
+            self.running_since = perf_counter()
+            self.animation.start()
+        elif not active and self.animation.isActive():
+            self.animation_time += perf_counter()-self.running_since
+            self.running_since = None
+            self.animation.stop()
+
+    def hideEvent(self,event):
+        super().hideEvent(event)
+        self.sync_motion()
+
+    def showEvent(self,event):
+        super().showEvent(event)
+        self.sync_motion()
+
+    def focus_star(self,star,distances=4.3):
+        self.anchor = star
+        self.orbit = Orbit(distance=star.radius*distances,target=QVector3D(*star.position))
+        self.sync_motion()
+        self.camera_changed.emit()
+        self.update()
 
     def set_volume(self, volume, reframe=True):
         self.volume = volume
@@ -164,13 +242,27 @@ class CosmosView(QOpenGLWidget):
             self.set_scene(self.close_up)
         else:
             v = self.volume
-            distance = max(2.,v.extent*3.1)
-            self.orbit = Orbit(distance=distance,target=QVector3D(*v.center))
+            self.anchor = None
+            self.orbit = Orbit(pitch=.87,target=QVector3D(*v.center))
+            radial,right,up = self.orbit.basis()
+            aspect = max(1,self.width())/max(1,self.height())
+            slope = tan(radians(FOV/2))*.82
+            distance = 2.
+            for star in v.stars:
+                delta = QVector3D(*star.position)-self.orbit.target
+                horizontal = (abs(QVector3D.dotProduct(delta,right))+star.radius)/(aspect*slope)
+                vertical = (abs(QVector3D.dotProduct(delta,up))+star.radius)/slope
+                distance = max(distance,QVector3D.dotProduct(delta,radial)+max(horizontal,vertical))
+            self.orbit.distance = distance
+            self.sync_motion()
+            self.camera_changed.emit()
             self.update()
 
     def zoom_by(self, amount):
-        limits = None if self.volume is None else (.11,max(160.,self.volume.extent*7))
+        minimum = self.anchor.radius*1.55 if self.anchor is not None else .16
+        limits = None if self.volume is None else (minimum,max(160.,self.volume.extent*7))
         self.orbit.zoom(amount,self.close_up,limits)
+        self.camera_changed.emit()
 
     def set_scene(self, close_up):
         self.close_up = close_up
@@ -196,6 +288,7 @@ class CosmosView(QOpenGLWidget):
             self.orbit.pan(delta.x(),delta.y(),self.height())
         elif event.buttons() & Qt.LeftButton:
             self.orbit.rotate(delta.x(),delta.y())
+        self.camera_changed.emit()
         self.update()
 
     def mouseReleaseEvent(self, event):
@@ -224,4 +317,5 @@ class CosmosView(QOpenGLWidget):
         else:
             super().keyPressEvent(event)
             return
+        self.camera_changed.emit()
         self.update()
