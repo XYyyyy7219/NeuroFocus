@@ -44,6 +44,7 @@ class CosmosView(QOpenGLWidget):
         self.last_pointer = None
         self.init_ms = 0.
         self.anchor = None
+        self.anchor_index = -1
         self.animation = QTimer(self)
         self.animation.setInterval(41)
         self.animation.timeout.connect(self.update)
@@ -187,6 +188,10 @@ class CosmosView(QOpenGLWidget):
         gl.glUniform2f(p.uniformLocation("viewport"),width,height)
         gl.glUniform1f(p.uniformLocation("focalPixels"),height/(2*tan(radians(FOV/2))))
         gl.glUniform1i(p.uniformLocation("detail"),self.quality)
+        gl.glUniform1i(p.uniformLocation("anchorIndex"),self.anchor_index)
+        apparent = (height*self.anchor.radius/(2*tan(radians(FOV/2))*self.orbit.distance)
+                    if self.anchor else 0.)
+        gl.glUniform1f(p.uniformLocation("anchorPixels"),apparent)
         elapsed = perf_counter()-self.running_since if self.running_since is not None else 0.
         gl.glUniform1f(p.uniformLocation("seconds"),self.animation_time+elapsed)
         loc = p.uniformLocation("diskPass")
@@ -225,6 +230,7 @@ class CosmosView(QOpenGLWidget):
 
     def focus_star(self,star,distances=4.3):
         self.anchor = star
+        self.anchor_index = self.volume.stars.index(star)
         self.orbit = Orbit(distance=star.radius*distances,target=QVector3D(*star.position))
         self.sync_motion()
         self.camera_changed.emit()
@@ -233,6 +239,8 @@ class CosmosView(QOpenGLWidget):
     def set_volume(self, volume, reframe=True):
         self.volume = volume
         self.pending_upload = True
+        if self.anchor is not None and not reframe:
+            self.anchor_index = volume.stars.index(self.anchor)
         if reframe:
             self.home()
         self.update()
@@ -243,23 +251,31 @@ class CosmosView(QOpenGLWidget):
         else:
             v = self.volume
             self.anchor = None
+            self.anchor_index = -1
             self.orbit = Orbit(pitch=.87,target=QVector3D(*v.center))
-            radial,right,up = self.orbit.basis()
-            aspect = max(1,self.width())/max(1,self.height())
-            slope = tan(radians(FOV/2))*.82
-            distance = 2.
-            for star in v.stars:
-                delta = QVector3D(*star.position)-self.orbit.target
-                horizontal = (abs(QVector3D.dotProduct(delta,right))+star.radius)/(aspect*slope)
-                vertical = (abs(QVector3D.dotProduct(delta,up))+star.radius)/slope
-                distance = max(distance,QVector3D.dotProduct(delta,radial)+max(horizontal,vertical))
-            self.orbit.distance = distance
+            self.fit_view()
             self.sync_motion()
-            self.camera_changed.emit()
-            self.update()
+
+    def fit_view(self):
+        """Fit actual projected positions while retaining the current viewing direction."""
+        v = self.volume
+        radial,right,up = self.orbit.basis()
+        aspect = max(1,self.width())/max(1,self.height())
+        slope = tan(radians(FOV/2))*.82
+        distance = 2.
+        for star in v.stars:
+            delta = QVector3D(*star.position)-self.orbit.target
+            horizontal = (abs(QVector3D.dotProduct(delta,right))+star.radius)/(aspect*slope)
+            vertical = (abs(QVector3D.dotProduct(delta,up))+star.radius)/slope
+            distance = max(distance,QVector3D.dotProduct(delta,radial)+max(horizontal,vertical))
+        self.orbit.distance = v.stars[0].radius*7.8 if len(v.stars)==1 else distance
+        self.camera_changed.emit()
+        self.update()
 
     def zoom_by(self, amount):
-        minimum = self.anchor.radius*1.55 if self.anchor is not None else .16
+        single = self.volume.stars[0] if self.volume is not None and len(self.volume.stars)==1 else None
+        focus = self.anchor or single
+        minimum = focus.radius*1.55 if focus is not None else .025
         limits = None if self.volume is None else (minimum,max(160.,self.volume.extent*7))
         self.orbit.zoom(amount,self.close_up,limits)
         self.camera_changed.emit()

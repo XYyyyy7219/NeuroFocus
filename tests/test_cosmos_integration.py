@@ -1,11 +1,9 @@
 import os
 from pathlib import Path
-import sys
 import tempfile
 import unittest
 os.environ.setdefault("QT_QPA_PLATFORM","offscreen")
 from PySide6.QtWidgets import QApplication
-from neurofocus.archive_ui import Archive
 from neurofocus.config import Settings
 from neurofocus.controller import Controller
 from neurofocus.history import activities
@@ -40,9 +38,16 @@ class CosmosIntegrationTests(unittest.TestCase):
                 d.scene.setCurrentIndex(d.scene.findData(ids[1]))
                 single = d.view.volume.stars[0]
                 self.assertEqual(single.key[-1],ids[1])
+                d.observe.click()
+                self.assertEqual(d.view.anchor.key,single.key)
+                self.assertEqual(d.view.anchor_index,0)
+                a.refresh(force=True)
+                self.assertEqual(d.view.anchor.key,single.key)
+                self.assertIn(single.activity.day,d.source.text())
                 a.tag.setCurrentIndex(a.tag.findData(ids[0]))
                 self.assertEqual(len(d.view.volume.stars),1)
                 self.assertNotEqual(d.view.volume.stars[0].key,single.key)
+                self.assertIsNone(d.view.anchor)
                 a.query.setText("无此主题")
                 self.assertEqual(len(d.view.volume.stars),0)
                 self.assertIn("没有学习活动",d.source.text())

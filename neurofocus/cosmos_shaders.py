@@ -67,9 +67,9 @@ void main(){
     float band=d.y+.46*d.x+.18*sin(3.*d.z)+.53;
     float veil=exp(-band*band*11.)*smoothstep(.39,1.06,flow);
     float dark=exp(-abs(band+.087*sin(8.*d.x+flow*1.9))*10.);
-    float filaments=cloud(p*9.+3.*flow);
+    float filaments=.60*cloud(p*6.+3.*flow)+.28*cloud(p*13.+3.*flow)+.12*cloud(p*31.+flow);
     vec3 gas=mix(vec3(.10,.14,.20),vec3(.19,.12,.089),smoothstep(.55,.94,cloud(p*.76)));
-    vec3 sky=vec3(.013,.021,.037)+gas*veil*(.28+.72*filaments)*(1.-.79*dark);
+    vec3 sky=vec3(.013,.021,.037)+gas*veil*(.19+.63*filaments)*(1.-.79*dark);
     color=vec4(sky,1.);
 }
 """

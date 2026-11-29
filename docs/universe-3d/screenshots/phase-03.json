@@ -1,0 +1,67 @@
+{
+  "platform": "Windows-11-10.0.26300-SP0",
+  "samples": [
+    {
+      "rows": 0,
+      "open_with_seed_and_settle_ms": 1390.2
+    },
+    {
+      "rows": 1,
+      "open_with_seed_and_settle_ms": 587.9
+    },
+    {
+      "rows": 10,
+      "open_with_seed_and_settle_ms": 565.2
+    },
+    {
+      "rows": 100,
+      "open_with_seed_and_settle_ms": 590.1
+    },
+    {
+      "rows": 1000,
+      "open_with_seed_and_settle_ms": 624.9
+    },
+    {
+      "rows": 10000,
+      "open_with_seed_and_settle_ms": 996.4
+    }
+  ],
+  "backend": "Intel(R) Iris(R) Xe Graphics / 3.3.0 - Build 32.0.101.6790",
+  "dpr": 1.5,
+  "viewport": [
+    1500,
+    944
+  ],
+  "disk_high": {
+    "frames": 36,
+    "median_ms": 2.301,
+    "p95_ms": 4.632,
+    "process_core_equivalents": 0.15
+  },
+  "observed_key": [
+    1,
+    "2023-03-04",
+    0,
+    1
+  ],
+  "distances_in_star_radii": {
+    "far": 750,
+    "mid": 38,
+    "near": 8.4,
+    "photosphere": 3.9
+  },
+  "surface_high": {
+    "frames": 36,
+    "median_ms": 3.587,
+    "p95_ms": 6.105,
+    "process_core_equivalents": 0.45
+  },
+  "working_set_mib": 496.1,
+  "sample_effective_ms": 23398920000,
+  "motion_off_static": true,
+  "minimize_stops_motion": true,
+  "independent_frames": 32,
+  "timer_wall_ms": 1505.18,
+  "timer_recorded_ms": 1502,
+  "integrity": "ok"
+}

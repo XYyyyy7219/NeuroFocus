@@ -117,7 +117,7 @@ class Catalog:
                 anchor = anchors[topic_key]
                 local = tuple(a+.23*d for a,d in zip(anchor,local))
             star = LearningStar(activity.key,topic,galaxy.to_world(local),
-                                .045+.051*rng.random(),rng.choice(STELLAR_COLORS),
+                                .009+.019*rng.random()**1.7,rng.choice(STELLAR_COLORS),
                                 rng.random()*100.,activity)
             stars[star.key] = star
             by_tag[tag].append(star)

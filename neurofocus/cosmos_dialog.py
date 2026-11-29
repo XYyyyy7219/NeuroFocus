@@ -74,6 +74,7 @@ class CosmosDialog(QDialog):
         footer = QHBoxLayout()
         footer.setContentsMargins(14,6,14,7)
         self.source = QLabel()
+        self.source.setTextFormat(Qt.PlainText)
         footer.addWidget(self.source)
         footer.addStretch()
         footer.addWidget(QLabel("亮点为活动，云气为尘埃    ·    左拖旋转   右拖平移   滚轮缩放"
@@ -116,7 +117,7 @@ class CosmosDialog(QDialog):
         self.view.set_volume(v,reframe)
         self.observe.setEnabled(bool(v.stars))
         self.rebuild_labels(key)
-        self.star_index = 0
+        self.star_index = self.view.anchor_index+1 if self.view.anchor is not None else 0
         origin = "隔离演示档案" if self.parent().property("fixture") else "学习档案"
         if not v.stars:
             self.source.setText(origin+" · 当前范围还没有学习活动")
@@ -170,7 +171,10 @@ class CosmosDialog(QDialog):
         occupied = []
         for widget,center in self.labels:
             p = mat.map(center)
-            widget.move(round((1+p.x())*width*.5+7),round((1-p.y())*height*.5+10))
+            single = self.view.volume is not None and len(self.view.volume.stars)==1
+            gap = (self.view.volume.stars[0].radius*height/(.728*self.view.orbit.distance)+8
+                   if single else 10)
+            widget.move(round((1+p.x())*width*.5+7),round((1-p.y())*height*.5+gap))
             rect = widget.geometry()
             show = (not star and -1.<p.z()<1. and self.view.rect().contains(rect)
                     and not any(rect.intersects(other) for other in occupied))
@@ -197,6 +201,9 @@ class CosmosDialog(QDialog):
 
     def showEvent(self,event):
         super().showEvent(event)
+        if self.archive_mode and not getattr(self,"laid_out",False):
+            self.laid_out = True
+            QTimer.singleShot(0,self,self.view.home)
         QTimer.singleShot(300,self,self.check_graphics)
 
     def check_graphics(self):

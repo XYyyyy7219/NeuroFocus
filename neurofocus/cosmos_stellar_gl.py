@@ -35,10 +35,11 @@ layout(triangle_strip,max_vertices=4) out;
 in VS {vec3 pos; vec3 tint; float radius; float id;} v[];
 uniform vec2 viewport;
 uniform float focalPixels;
-uniform int diskPass;
+uniform int diskPass, anchorIndex;
+uniform float anchorPixels;
 noperspective out vec2 pixel;
 flat out vec3 starPosition, starTint;
-flat out float screenRadius, starRadius, identity;
+flat out float screenRadius, starRadius, identity, visibility;
 void corner(vec2 signXY, float halfWidth, vec4 anchor) {
     pixel=signXY*halfWidth;
     gl_Position=anchor+vec4(pixel*2./viewport*anchor.w,0.,0.);
@@ -47,6 +48,10 @@ void corner(vec2 signXY, float halfWidth, vec4 anchor) {
 void main() {
     vec4 c=gl_in[0].gl_Position;
     if(c.w<=0.) return;
+    // During active observation, nearby neighbours fade as the chosen surface resolves.
+    bool neighbour = anchorIndex>=0 && gl_PrimitiveIDIn!=anchorIndex;
+    visibility = neighbour ? 1.-smoothstep(1.8,18.,anchorPixels) : 1.;
+    if(visibility<=.001) return;
     float r=focalPixels*v[0].radius/max(c.w,.0001);
     if(diskPass!=0 && r<1.0) return;
     // Expand for perspective at very close range and away from the optical axis.
@@ -63,7 +68,7 @@ void main() {
 FRAGMENT = "#version 330 core\n" + NOISE + """
 noperspective in vec2 pixel;
 flat in vec3 starPosition, starTint;
-flat in float screenRadius, starRadius, identity;
+flat in float screenRadius, starRadius, identity, visibility;
 uniform int diskPass, detail;
 uniform float seconds;
 uniform vec3 eye, radial, rightAxis, upAxis;
@@ -74,10 +79,10 @@ void main(){
     float px=length(pixel);
     float resolve=smoothstep(1.,4.5,screenRadius);
     // Unresolved stars use a compact PSF with a readable minimum optical footprint.
-    float sigma=clamp(.82+.16*screenRadius,.82,2.05);
+    float sigma=clamp(.87+.18*screenRadius,.87,1.9);
     float psf=.91*exp(-.5*px*px/(sigma*sigma))+.10*exp(-px/1.8);
     if(diskPass==0 && resolve<.001) {
-        color=vec4(starTint*psf*(.60+.34*fract(identity)),1.); return;
+        color=vec4(starTint*psf*(.40+.78*fract(identity))*visibility,1.); return;
     }
     vec2 xy=(gl_FragCoord.xy-viewport*.5)/focalPixels;
     vec3 dir=normalize(-radial+xy.x*rightAxis+xy.y*upAxis);
@@ -104,7 +109,7 @@ void main(){
             halo+=.11*arc*smoothstep(.43,.75,streamer);
         }
         float glow=mix(psf,halo*(1.-smoothstep(1.5,1.9,r)),resolve);
-        color=vec4(starTint*glow,1.); return;
+        color=vec4(starTint*glow*visibility,1.); return;
     }
     float aa=max(fwidth(r),.0002);
     if(r>1.+aa || along<=0.) discard;
@@ -122,15 +127,17 @@ void main(){
         if(detail>0) grain=.70*grain+.30*cloud(q*2.11+ridge);
         if(detail>1) grain=.85*grain+.15*cloud(q*4.03+phase*.21);
         float lanes=smoothstep(.24,.73,grain);
-        float pores=(1.-smoothstep(.17,.34,broad+.07*ridge))*.46;
-        brightness=mix(.9,.48+.43*lanes+.21*ridge-pores,surfaceDetail);
+        float pores=(1.-smoothstep(.16,.32,broad+.07*ridge))*.32;
+        brightness=mix(.93,.63+.35*lanes+.17*ridge-pores,surfaceDetail);
     }
     float limb=.55+.45*pow(mu,.47);
     vec3 centerTint=mix(starTint,vec3(1.),.17);
     vec3 warmEdge=starTint*vec3(.99,.88,.76);
     vec3 chroma=mix(warmEdge,centerTint,mu);
     chroma*=limb*brightness;
-    float coverage=resolve*(1.-smoothstep(1.-aa,1.+aa,r));
+    // Hotter faculae lift toward ivory while cooler lanes retain the stellar tone.
+    chroma=mix(chroma,vec3(1.,.98,.92),.19*smoothstep(.84,1.10,brightness)*mu);
+    float coverage=visibility*resolve*(1.-smoothstep(1.-aa,1.+aa,r));
     color=vec4(chroma,coverage);
 }
 """
