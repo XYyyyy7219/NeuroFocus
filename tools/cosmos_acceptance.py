@@ -107,7 +107,7 @@ def bench(dest):
     app.setStyle("Fusion")
     with tempfile.TemporaryDirectory(prefix="neurofocus-gate-a-") as tmp:
         start = time.perf_counter()
-        w,store = open_archive(Path(tmp))
+        w,store = open_archive(Path(tmp),gate_a=True)
         stage = w.archive.stage
         dialog = stage.preview
         v = dialog.view

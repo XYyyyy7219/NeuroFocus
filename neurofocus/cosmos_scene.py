@@ -2,6 +2,7 @@
 from array import array
 from dataclasses import dataclass, field
 from math import cos, exp, log1p, pi, radians, sin, sqrt, tan
+from functools import lru_cache
 from random import Random
 from PySide6.QtGui import QMatrix4x4, QVector3D
 
@@ -34,8 +35,9 @@ class Orbit:
         scale = 2*self.distance*tan(radians(FOV/2))/max(1,height)
         self.target += (-dx*right + dy*up)*scale
 
-    def zoom(self, steps, close=False):
-        self.distance = max(1.35 if close else 5.0, min(160, self.distance*exp(-.15*max(-12,min(12,steps)))))
+    def zoom(self, steps, close=False, limits=None):
+        lo,hi = limits or (1.35 if close else 5.0,160.)
+        self.distance = max(lo, min(hi, self.distance*exp(-.15*max(-12,min(12,steps)))))
 
     def matrix(self, width, height):
         radial, _, up = self.basis()
@@ -43,12 +45,13 @@ class Orbit:
         view = QMatrix4x4()
         view.lookAt(eye, self.target, up)
         projection = QMatrix4x4()
-        projection.perspective(FOV, max(1,width)/max(1,height), .05, 700)
+        projection.perspective(FOV, max(1,width)/max(1,height), min(.05,self.distance*.012),
+                               max(700.,self.distance*8.))
         return projection*view
 
 
-def sample_volume(count=SAMPLE_COUNT):
-    """No access to the study database. Draw ranges are contiguous in one VBO."""
+@lru_cache(maxsize=1)
+def background_vertices():
     vertices = array("f")
     rng = Random(0xDA7A)
     for _ in range(ENV_COUNTS[-1]):
@@ -60,6 +63,14 @@ def sample_volume(count=SAMPLE_COUNT):
         vertices.extend((radius*flat*cos(angle),radius*height,radius*flat*sin(angle),
                          power*.84,power*.88,power, rng.uniform(.18,.66)))
 
+    return vertices.tobytes()
+
+
+def sample_volume(count=SAMPLE_COUNT):
+    """Independent synthetic benchmark retained for the gate A acceptance tool."""
+    vertices = array("f")
+    vertices.frombytes(background_vertices())
+    rng = Random(0xDA7A)
     def point(dust):
         if rng.random() < .14:
             # A three-dimensional, warm central bulge seen even when the disk is edge-on.

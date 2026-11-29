@@ -1,13 +1,17 @@
 """Modeless, optional laboratory window owned by the 2D sky."""
-from PySide6.QtCore import Qt, QTimer
+from PySide6.QtCore import Qt, QTimer, QSignalBlocker
+from .cosmos_catalog import Catalog, FORMS
+from .cosmos_volume import Volume
 from PySide6.QtWidgets import (QComboBox, QDialog, QHBoxLayout, QLabel, QPushButton,
                                QStackedWidget, QVBoxLayout)
 from .cosmos_preview import CosmosView
 
 
 class CosmosDialog(QDialog):
-    def __init__(self, parent):
+    def __init__(self, parent, rows=None, tags=None):
         super().__init__(parent)
+        self.archive_mode = rows is not None
+        self.catalog = None
         self.setAttribute(Qt.WA_DeleteOnClose)
         self.setWindowTitle("NeuroFocus · 三维星图预览")
         self.resize(1000,710)
@@ -30,8 +34,9 @@ class CosmosDialog(QDialog):
         title.setObjectName("title")
         header.addWidget(title)
         self.scene = QComboBox()
-        self.scene.setAccessibleName("模拟场景")
-        self.scene.addItems(["旋臂星系","恒星近景"])
+        self.scene.setAccessibleName("学科视野" if self.archive_mode else "模拟场景")
+        if not self.archive_mode:
+            self.scene.addItems(["旋臂星系","恒星近景"])
         header.addWidget(self.scene)
         header.addStretch()
         self.quality = QComboBox()
@@ -63,11 +68,43 @@ class CosmosDialog(QDialog):
         layout.addLayout(footer)
         self.scene.currentIndexChanged.connect(self.set_scene)
         self.quality.currentIndexChanged.connect(self.view.set_quality)
-        self.reset.clicked.connect(lambda:self.set_scene(self.scene.currentIndex()))
+        self.reset.clicked.connect(self.view.home)
         self.view.failed.connect(self.show_failure, Qt.QueuedConnection)
-        self.set_scene(0)
+        if self.archive_mode:
+            self.refresh_archive(rows,tags)
+        else:
+            self.set_scene(0)
+
+    def refresh_archive(self,rows,tags):
+        if not self.archive_mode:
+            return
+        first = self.catalog is None or not self.catalog.stars
+        old = self.scene.currentData()
+        self.catalog = Catalog.project(rows,tags)
+        with QSignalBlocker(self.scene):
+            self.scene.clear()
+            self.scene.addItem("宇宙全景",None)
+            for key,g in sorted(self.catalog.galaxies.items()):
+                self.scene.addItem(g.name+(" · 已归档" if g.archived else ""),key)
+            self.scene.setCurrentIndex(max(0,self.scene.findData(old)) if old is not None else 0)
+        self.load_volume(first or self.scene.currentData()!=old)
+
+    def load_volume(self,reframe):
+        key = self.scene.currentData()
+        v = Volume.build(self.catalog,key)
+        self.view.set_volume(v,reframe)
+        origin = "隔离演示档案" if self.parent().property("fixture") else "学习档案"
+        if not v.stars:
+            self.source.setText(origin+" · 当前范围还没有学习活动")
+        else:
+            prefix = FORMS[self.catalog.galaxies[key].form] if key is not None else f"{len(self.catalog.galaxies)} 个学科"
+            self.source.setText(f"{origin} · {prefix} · {len(v.stars):,} 次活动")
+        self.view.setFocus()
 
     def set_scene(self, index):
+        if self.archive_mode:
+            self.load_volume(True)
+            return
         self.view.set_scene(index == 1)
         self.source.setText("模拟星面 · 渲染实验" if index else "模拟星系 · 10,000 个测试星点")
         self.view.setFocus()

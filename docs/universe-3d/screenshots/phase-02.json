@@ -1,0 +1,17 @@
+{
+  "stars": 600,
+  "galaxies": 6,
+  "forms": [
+    "螺旋星系",
+    "棒旋星系",
+    "椭圆星系",
+    "不规则星系",
+    "球状星团",
+    "星云状星系"
+  ],
+  "effective_ms": 1401120000,
+  "topics": 54,
+  "backend": "Intel(R) Iris(R) Xe Graphics / 3.3.0 - Build 32.0.101.6790",
+  "modes": 5,
+  "database": "ok"
+}

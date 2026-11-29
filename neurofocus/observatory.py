@@ -63,7 +63,7 @@ class Observatory(QWidget):
         more.setAccessibleName("星图显示选项")
         self.menu=QMenu(more)
         self.preview = None
-        self.preview_action = self.menu.addAction("三维星图预览（模拟场景）", self.open_preview)
+        self.preview_action = self.menu.addAction("三维学习宇宙", self.open_preview)
         self.menu.addAction("全屏探索  F11",self.fullscreen)
         self.menu.addAction("纯净观测  F9",self.toggle_clean)
         self.menu.addAction("保存当前视野 PNG",h.export_sky)
@@ -136,7 +136,7 @@ class Observatory(QWidget):
             key.setContext(Qt.WidgetWithChildrenShortcut)
             key.activated.connect(fn)
 
-    def open_preview(self):
+    def open_preview(self, *, gate_a=False):
         if self.preview is None:
             try:
                 from .cosmos_dialog import CosmosDialog
@@ -144,7 +144,8 @@ class Observatory(QWidget):
                 from PySide6.QtWidgets import QMessageBox
                 QMessageBox.information(self,"三维预览","当前安装缺少 OpenGL 组件，可以继续使用二维星图。")
                 return
-            self.preview = CosmosDialog(self)
+            self.preview = (CosmosDialog(self) if gate_a else
+                            CosmosDialog(self,getattr(self.h,"cut_rows",()),self.h.tags))
             self.preview.destroyed.connect(self.clear_preview)
         self.preview.show()
         self.preview.raise_()

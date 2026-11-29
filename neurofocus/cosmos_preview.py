@@ -3,7 +3,7 @@ from math import radians, tan
 from time import perf_counter
 
 from PySide6.QtCore import Qt, Signal
-from PySide6.QtGui import QSurfaceFormat
+from PySide6.QtGui import QSurfaceFormat, QVector3D
 from PySide6.QtOpenGL import QOpenGLBuffer, QOpenGLShader, QOpenGLShaderProgram, QOpenGLVertexArrayObject
 from PySide6.QtOpenGLWidgets import QOpenGLWidget
 from shiboken6 import delete
@@ -31,6 +31,8 @@ class CosmosView(QOpenGLWidget):
         self.orbit = Orbit()
         self.quality = 1
         self.close_up = False
+        self.volume = None
+        self.pending_upload = False
         self.frames = 0
         self.backend = ""
         self.failure = ""
@@ -67,10 +69,11 @@ class CosmosView(QOpenGLWidget):
             self.buffer = QOpenGLBuffer(QOpenGLBuffer.VertexBuffer)
             if not self.buffer.create() or not self.buffer.bind():
                 raise RuntimeError("顶点缓冲创建失败")
-            payload = sample_volume()
+            payload = self.volume.payload if self.volume is not None else sample_volume()
             self.buffer.allocate(payload, len(payload))
             if self.buffer.size() != len(payload):
                 raise RuntimeError("星点数据上传不完整")
+            self.pending_upload = False
             points = self.programs["points"]
             points.bind()
             for index, offset, size in ((0,0,3),(1,3,3),(2,6,1)):
@@ -117,6 +120,11 @@ class CosmosView(QOpenGLWidget):
         width, height = max(1,round(self.width()*dpr)), max(1,round(self.height()*dpr))
         self.gl.glViewport(0,0,width,height)
         self.vao.bind()
+        if self.pending_upload:
+            self.buffer.bind()
+            self.buffer.allocate(self.volume.payload,len(self.volume.payload))
+            self.buffer.release()
+            self.pending_upload = False
         self.gl.glDisable(GL_BLEND)
         self.screen_pass("sky",width/height)
         self.gl.glEnable(GL_BLEND)
@@ -130,9 +138,12 @@ class CosmosView(QOpenGLWidget):
         self.gl.glUniform1i(dust, 0)
         self.gl.glDrawArrays(GL_POINTS, 0, ENV_COUNTS[self.quality])
         if not self.close_up:
-            self.gl.glDrawArrays(GL_POINTS, ENV_COUNTS[-1], SAMPLE_COUNT)
+            count = len(self.volume.stars) if self.volume is not None else SAMPLE_COUNT
+            grains = (self.volume.dust_count*(self.quality+1)//3 if self.volume is not None
+                      else DUST_COUNTS[self.quality])
+            self.gl.glDrawArrays(GL_POINTS, ENV_COUNTS[-1], count)
             self.gl.glUniform1i(dust, 1)
-            self.gl.glDrawArrays(GL_POINTS, ENV_COUNTS[-1]+SAMPLE_COUNT, DUST_COUNTS[self.quality])
+            self.gl.glDrawArrays(GL_POINTS, ENV_COUNTS[-1]+count, grains)
         points.release()
         if self.close_up:
             self.gl.glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA)
@@ -140,6 +151,26 @@ class CosmosView(QOpenGLWidget):
         self.gl.glDisable(GL_BLEND)
         self.vao.release()
         self.frames += 1
+
+    def set_volume(self, volume, reframe=True):
+        self.volume = volume
+        self.pending_upload = True
+        if reframe:
+            self.home()
+        self.update()
+
+    def home(self):
+        if self.volume is None:
+            self.set_scene(self.close_up)
+        else:
+            v = self.volume
+            distance = max(2.,v.extent*3.1)
+            self.orbit = Orbit(distance=distance,target=QVector3D(*v.center))
+            self.update()
+
+    def zoom_by(self, amount):
+        limits = None if self.volume is None else (.11,max(160.,self.volume.extent*7))
+        self.orbit.zoom(amount,self.close_up,limits)
 
     def set_scene(self, close_up):
         self.close_up = close_up
@@ -173,7 +204,7 @@ class CosmosView(QOpenGLWidget):
 
     def wheelEvent(self, event):
         amount = event.angleDelta().y()/120 or event.pixelDelta().y()/60
-        self.orbit.zoom(amount,self.close_up)
+        self.zoom_by(amount)
         self.update()
         event.accept()
 
@@ -181,7 +212,7 @@ class CosmosView(QOpenGLWidget):
         key = event.key()
         turns = {Qt.Key_Left:(-12,0),Qt.Key_Right:(12,0),Qt.Key_Up:(0,10),Qt.Key_Down:(0,-10)}
         if key == Qt.Key_Home:
-            self.set_scene(self.close_up)
+            self.home()
         elif key in turns:
             dx, dy = turns[key]
             if event.modifiers() & Qt.ShiftModifier:
@@ -189,7 +220,7 @@ class CosmosView(QOpenGLWidget):
             else:
                 self.orbit.rotate(dx,dy)
         elif key in (Qt.Key_Plus,Qt.Key_Equal,Qt.Key_Minus):
-            self.orbit.zoom(-1 if key==Qt.Key_Minus else 1,self.close_up)
+            self.zoom_by(-1 if key==Qt.Key_Minus else 1)
         else:
             super().keyPressEvent(event)
             return

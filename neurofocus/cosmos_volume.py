@@ -1,0 +1,45 @@
+"""Build the packed GPU buffer once per change of archive scope."""
+from array import array
+from dataclasses import dataclass
+from math import dist, sqrt
+from random import Random
+from .cosmos_catalog import seed, shape_sample
+from .cosmos_scene import background_vertices
+
+
+@dataclass(slots=True)
+class Volume:
+    payload: bytes
+    stars: list
+    dust_count: int
+    center: tuple
+    extent: float
+
+    @classmethod
+    def build(cls, catalog, tag=None):
+        stars = list(catalog.stars.values()) if tag is None else catalog.by_tag.get(tag,[])
+        points = array("f")
+        points.frombytes(background_vertices())
+        for s in stars:
+            points.extend((*s.position,*s.color,2*s.radius))
+        galaxy_ids = catalog.galaxies if tag is None else (tag,)
+        dust_count = 0
+        for key in galaxy_ids:
+            galaxy = catalog.galaxies[key]
+            count = len(catalog.by_tag[key])
+            rng = Random(seed("dust",key))
+            # Diffuse gas has no archive identity. Sparse subjects retain open space.
+            grains = min(950,round(11*sqrt(count))) if count>=3 else 0
+            for _ in range(grains):
+                p = shape_sample(galaxy.form,rng)
+                cold = rng.random()<.61
+                color = (.062,.099,.145) if cold else (.16,.087,.052)
+                points.extend((*galaxy.to_world(p),*color,rng.uniform(.6,1.8)))
+            dust_count += grains
+        if stars:
+            bounds = [(min(s.position[i] for s in stars),max(s.position[i] for s in stars)) for i in range(3)]
+            center = tuple((lo+hi)/2 for lo,hi in bounds)
+            extent = max(dist(center,s.position)+s.radius for s in stars)
+        else:
+            center,extent = (0.,0.,0.),1.
+        return cls(points.tobytes(),stars,dust_count,center,extent)

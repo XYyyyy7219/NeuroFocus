@@ -1,5 +1,5 @@
 # 交接
 
-A 已通过。分支 feature/learning-universe-3d，基线 8f3bf03，批准记录 7688909。当前 02b–c。cosmos_catalog.py 按 activity.key 建星，用科目 ID 固定空间及形态，用科目和明确填写的主题锚定星团；空标题保持独立。变更测试见 tests/test_cosmos_catalog.py，5/5。此检查点主题 U3-02a Project archive activities into stable subject volumes。
+A 已批准，02 工程验收通过。feature/learning-universe-3d，映射 80b20b0，桌面集成提交主题 U3-02c Verify six archive galaxies in the native viewport。原生日志、600 条隔离验证、六种形态与测试结果见 reports/phase-02.md。重要修改涉及 cosmos_catalog、cosmos_volume、cosmos_dialog、cosmos_preview、archive_ui、observatory、工具与测试。
 
-下一步把 Catalog 结果接入桌面预览并验证现有档案筛选、稀疏/空情形、多学科形态及刷新，再完成 02 报告。进入 03 后制作 B 验收证据；当前尚未提交 B。
+当前 03a。根据全景实机图提高点源辨识度，并使每颗档案星的球面、日冕随投影半径平滑过渡；在实际 GLSL 中接入稳定纹理种子。03b/c 须完成环境、静态/动态、近中远、独立样本量及全量回归证据，提交 B 后停止。
