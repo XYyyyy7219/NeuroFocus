@@ -2,4 +2,4 @@
 
 当前任务 01c。分支 feature/learning-universe-3d，基线 8f3bf03，建档 cd6c245，技术研究 ae948ad。原型检查点提交主题 U3-01b Render a synthetic volume and ray-intersected stellar surface。
 
-视口、相机、星面已在真实 GPU 运行，首次帧存放在忽略的 build/cosmos-initial.jpg 与 build/cosmos-star.jpg。三个几何测试通过。下一步接入二维观测页的可选入口及独立可打开的隔离预览，进行实际输入、失效提示、截图与基准。A 尚未提交。
+01c 实际验证通过。最终截图和原始测量见 screenshots/，原有 86 项加新增 3 项共 89/89，源代码与证据提交主题 U3-01c Integrate the isolated Windows preview and verify camera interaction。下一步填写阶段报告、提交 A，并等用户确认。无须重复开发渲染原型。

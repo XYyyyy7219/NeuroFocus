@@ -1,7 +1,7 @@
 import math
 import unittest
 from array import array
-from PySide6.QtGui import QVector3D, QVector4D
+from PySide6.QtGui import QVector3D
 from neurofocus.cosmos_scene import DUST_COUNTS, ENV_COUNTS, STRIDE, Orbit, sample_volume
 
 
@@ -14,9 +14,9 @@ class CameraTests(unittest.TestCase):
             self.assertAlmostEqual(QVector3D.dotProduct(a,b),0.,places=5)
         c.pan(40,-90,500)
         self.assertGreater(c.target.length(),1.)
-        center = c.matrix(1200,500)*QVector4D(c.target,1)
-        self.assertAlmostEqual(center.x()/center.w(),0.,places=5)
-        self.assertAlmostEqual(center.y()/center.w(),0.,places=5)
+        center = c.matrix(1200,500).map(c.target)
+        self.assertAlmostEqual(center.x(),0.,places=5)
+        self.assertAlmostEqual(center.y(),0.,places=5)
 
     def test_input_bounds(self):
         c = Orbit()

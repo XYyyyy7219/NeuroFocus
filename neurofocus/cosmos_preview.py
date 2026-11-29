@@ -13,7 +13,7 @@ from . import cosmos_shaders as shaders
 
 GL_POINTS, GL_TRIANGLES, GL_FLOAT = 0, 4, 0x1406
 GL_BLEND, GL_PROGRAM_POINT_SIZE = 0x0BE2, 0x8642
-GL_ONE, GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA = 1, 0x0302, 0x0303
+GL_ONE, GL_ONE_MINUS_SRC_COLOR, GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA = 1, 0x0301, 0x0302, 0x0303
 
 
 class CosmosView(QOpenGLWidget):
@@ -120,7 +120,8 @@ class CosmosView(QOpenGLWidget):
         self.gl.glDisable(GL_BLEND)
         self.screen_pass("sky",width/height)
         self.gl.glEnable(GL_BLEND)
-        self.gl.glBlendFunc(GL_ONE,GL_ONE)
+        # Bounded accumulation protects the dense edge-on nucleus on an 8-bit target.
+        self.gl.glBlendFunc(GL_ONE,GL_ONE_MINUS_SRC_COLOR)
         points = self.programs["points"]
         points.bind()
         points.setUniformValue(points.uniformLocation("viewProjection"), self.orbit.matrix(width,height))

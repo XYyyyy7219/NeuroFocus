@@ -25,7 +25,7 @@ void main() {
     if (rr >= 1.) discard;
     float weight = dust != 0 ? .25*exp(-4.*rr)*(1.-rr)
                              : (exp(-12.*rr)+.22*exp(-3.*rr))*(1.-rr);
-    color = vec4(flux * weight, 1.);
+    color = vec4(flux * weight * (dust != 0 ? .83 : .72), 1.);
 }
 """
 
