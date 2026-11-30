@@ -14,8 +14,11 @@ class CosmosDialog(QDialog):
         super().__init__(parent)
         self.archive_mode = rows is not None
         self.catalog = None
+        self.full_rows = None
+        self.full_catalog = None
         self.labels = []
         self.star_index = 0
+        self.subject_colors = False
         self.panel_key = None
         self.selected_key = None
         self.hover_key = None
@@ -85,6 +88,14 @@ class CosmosDialog(QDialog):
         self.options.setAccessibleName("探索视图选项")
         self.options_menu = QMenu(self.options)
         self.options.setMenu(self.options_menu)
+        if self.archive_mode:
+            for label,handler in (("俯视地图",self.toggle_map),("使用学科颜色",self.toggle_colors)):
+                action = self.options_menu.addAction(label)
+                action.setCheckable(True)
+                action.toggled.connect(handler)
+            self.options_menu.addAction("筛选学科与日期",lambda:parent.filters(parent=self))
+            self.options_menu.addAction("导出当前视野 PNG",self.save_image)
+            self.options_menu.addAction("导出全部学习记录…",parent.h.w.stats.export)
         self.options_menu.addAction("全屏探索　F11",self.toggle_fullscreen)
         self.options_menu.addAction("纯净观测　F9",self.toggle_clean)
         for index,label in enumerate(("低画质","中画质","高画质")):
@@ -133,6 +144,9 @@ class CosmosDialog(QDialog):
         jump = QPushButton("查看当天时间轴")
         jump.clicked.connect(self.jump_time)
         col.addWidget(jump)
+        calendar = QPushButton("查看当日学习日历")
+        calendar.clicked.connect(self.jump_calendar)
+        col.addWidget(calendar)
         self.body.addWidget(self.panel)
         self.panel.hide()
         layout.addLayout(self.body,1)
@@ -151,6 +165,11 @@ class CosmosDialog(QDialog):
         footer.addWidget(self.fold)
         self.fold.hide()
         layout.addWidget(self.bottom)
+        self.evolution = None
+        if self.archive_mode:
+            from .cosmos_evolution import Evolution
+            self.evolution = Evolution(parent.h)
+            layout.addWidget(self.evolution)
         self.clean = False
         self.leave_clean = QPushButton("退出纯净观测",self.view)
         self.leave_clean.move(12,12)
@@ -171,6 +190,16 @@ class CosmosDialog(QDialog):
         else:
             self.set_scene(0)
 
+    def toggle_map(self,checked):
+        self.view.flight.stop()
+        self.view.map_mode = checked
+        self.reposition_labels()
+        self.view.update()
+
+    def toggle_colors(self,checked):
+        self.subject_colors = checked
+        self.load_volume(False)
+
     def toggle_fullscreen(self):
         if self.isFullScreen():
             self.showMaximized() if self.was_maximized else self.showNormal()
@@ -182,6 +211,8 @@ class CosmosDialog(QDialog):
         self.clean = not self.clean
         self.top.setVisible(not self.clean)
         self.bottom.setVisible(not self.clean)
+        if self.evolution:
+            self.evolution.setVisible(not self.clean)
         self.leave_clean.setVisible(self.clean)
         self.leave_clean.raise_()
         self.sync_panel()
@@ -208,6 +239,31 @@ class CosmosDialog(QDialog):
         archive.refresh(True)
         if star.key in self.catalog.stars and self.view.anchor is None:
             self.locate("star",star.key)
+
+    def save_image(self):
+        from PySide6.QtWidgets import QFileDialog,QMessageBox
+        path,_ = QFileDialog.getSaveFileName(self,"导出当前三维视野","学习宇宙.png","PNG (*.png)")
+        if path and not self.view.grabFramebuffer().save(path,"PNG"):
+            QMessageBox.warning(self,"导出失败","请检查保存位置。")
+
+    def jump_calendar(self):
+        from datetime import date
+        star = self.view.anchor
+        if star is None:
+            return
+        w = self.parent().h.w
+        day = date.fromisoformat(star.activity.day)
+        w.navigate(1)
+        cal = w.stats.calendar
+        w.stats.tabs.setCurrentWidget(cal)
+        if cal.filter is not None and star.activity.tag not in cal.filter:
+            cal.filter = None
+        if not cal.grid.first<=day<=cal.grid.last:
+            cal.year.setValue(day.year)
+            cal.mode.setCurrentIndex(3)
+        cal.refresh()
+        cal.pick(day)
+        self.close()
 
     def jump_time(self):
         archive = self.parent().h
@@ -315,12 +371,19 @@ class CosmosDialog(QDialog):
         else:
             super().keyPressEvent(event)
 
-    def refresh_archive(self,rows,tags):
+    def refresh_archive(self,rows,tags,*,all_rows=None):
         if not self.archive_mode:
             return
         first = self.catalog is None or not self.catalog.stars
         old = self.scope
-        self.catalog = Catalog.project(rows,tags)
+        if all_rows is None:
+            all_rows = getattr(self.parent().h,"sky_rows",rows)
+        if all_rows is not self.full_rows:
+            self.full_rows = all_rows
+            self.full_catalog = Catalog.project(all_rows,tags)
+        self.catalog = self.full_catalog if len(rows)==len(all_rows) else self.full_catalog.for_activities(rows)
+        if self.evolution:
+            self.evolution.sync()
         with QSignalBlocker(self.scene):
             self.scene.clear()
             self.scene.addItem("宇宙全景",None)
@@ -335,7 +398,7 @@ class CosmosDialog(QDialog):
     def load_volume(self,reframe):
         key = self.scene.currentData()
         name = self.scope[1] if len(self.scope)==2 else None
-        v = Volume.build(self.catalog,key,name)
+        v = Volume.build(self.catalog,key,name,self.subject_colors)
         old = self.view.anchor
         if old and not reframe:
             updated = self.catalog.stars.get(old.key)
@@ -423,7 +486,7 @@ class CosmosDialog(QDialog):
         if not self.labels and not mark:
             return
         width,height = self.view.width(),self.view.height()
-        mat = self.view.orbit.matrix(width,height)
+        mat = self.view.projection()
         occupied = []
         if mark and not star and not self.clean:
             p = mat.map(QVector3D(*mark.position))
@@ -458,6 +521,8 @@ class CosmosDialog(QDialog):
         super().changeEvent(event)
         if event.type()==QEvent.WindowStateChange and hasattr(self,"view"):
             self.view.sync_motion()
+            if self.isMinimized() and getattr(self,"evolution",None):
+                self.evolution.stop()
 
     def set_scene(self, index):
         if self.archive_mode:

@@ -1,7 +1,7 @@
 """Pick only archive stars in logical viewport coordinates. Build once per camera pose."""
 from collections import defaultdict
 from math import hypot, radians, tan
-from .cosmos_scene import FOV
+
 
 
 class StarPicker:
@@ -10,11 +10,11 @@ class StarPicker:
     def __init__(self,view):
         self.cells = defaultdict(list)
         self.large = []
-        orbit = view.orbit
+        orbit,fov = view.camera()
         width,height = max(1,view.width()),max(1,view.height())
         radial,right,up = (v.toTuple() for v in orbit.basis())
         cx,cy,cz = orbit.target.toTuple()
-        focal = height/(2*tan(radians(FOV/2)))
+        focal = height/(2*tan(radians(fov/2)))
         near,far = min(.05,orbit.distance*.012),max(700.,orbit.distance*8)
         candidates = (view.anchor,) if view.anchor is not None else view.volume.stars
         for star in candidates:

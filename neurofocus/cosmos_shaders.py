@@ -40,10 +40,10 @@ void main() {
 RAYS = """
 in vec2 plane;
 uniform vec3 radial, rightAxis, upAxis, eye;
-uniform float aspect;
+uniform float aspect, slope;
 out vec4 color;
 vec3 rayDirection() {
-    return normalize(-radial + .363970234*(rightAxis*plane.x*aspect + upAxis*plane.y));
+    return normalize(-radial + slope*(rightAxis*plane.x*aspect + upAxis*plane.y));
 }
 """
 

@@ -28,14 +28,18 @@ class Volume:
     extent: float
 
     @classmethod
-    def build(cls, catalog, tag=None, topic=None):
+    def build(cls, catalog, tag=None, topic=None, subject_colors=False):
         stars = list(catalog.stars.values()) if tag is None else catalog.by_tag.get(tag,[])
         if topic is not None:
             stars = [star for star in stars if star.topic==topic]
         points = array("f")
         points.frombytes(archive_background())
+        palette = {}
+        if subject_colors:
+            for key,g in catalog.galaxies.items():
+                palette[key] = tuple(int(g.color[i:i+2],16)/255 for i in (1,3,5))
         for s in stars:
-            points.extend((*s.position,*s.color,2*s.radius,s.surface_seed))
+            points.extend((*s.position,*palette.get(s.activity.tag,s.color),2*s.radius,s.surface_seed))
         galaxy_ids = catalog.galaxies if tag is None else (tag,)
         dust_count = 0
         for key in galaxy_ids:

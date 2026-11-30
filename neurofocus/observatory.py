@@ -233,9 +233,9 @@ class Observatory(QWidget):
         self.h.w.configure(sky_low_motion=value)
         self.sky.set_low(self.h.w.ctrl.settings.sky_low_motion)
 
-    def filters(self):
+    def filters(self,*,parent=None):
         h=self.h
-        d=QDialog(self)
+        d=QDialog(parent or self)
         d.setWindowTitle("筛选学习宇宙")
         col=box(d,margins=18)
         tags=QComboBox()

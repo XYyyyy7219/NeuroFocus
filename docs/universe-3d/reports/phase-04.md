@@ -10,4 +10,4 @@ Windows 原生 Qt / Intel Iris Xe（OpenGL 3.3.0），10,000 项临时档案。�
 
 [主题星团](../screenshots/04-topic.jpg) · [恒星和日志](../screenshots/04-journal.jpg) · [纯净观测](../screenshots/04-clean.jpg) · [机器读数](../screenshots/phase-04.json)
 
-复测入口为 `python tools/cosmos_explore_acceptance.py --output build/gate-04` 和 `python -m unittest discover -s tests -p "test_cosmos*.py"`。下一阶段接入历史演化、显示模式和业务入口。
+阶段全量回归 98/98 通过，用时 272.213 秒。复测入口为 `python tools/cosmos_explore_acceptance.py --output build/gate-04` 和 `python -m unittest discover -s tests -p "test_cosmos*.py"`。下一阶段接入历史演化、显示模式和业务入口。

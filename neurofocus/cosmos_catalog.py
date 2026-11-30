@@ -96,6 +96,23 @@ class Catalog:
     by_tag: dict
     topics: dict
 
+    def for_activities(self,rows):
+        """Reuse the full archive's coordinates and surface seeds during date playback."""
+        stars = {}
+        by_tag = defaultdict(list)
+        topics = {}
+        for a in rows:
+            star = self.stars.get(a.key)
+            if star is None:
+                continue
+            stars[a.key] = star
+            by_tag[a.tag].append(star)
+            if star.topic:
+                key = (a.tag,star.topic)
+                topics[key] = self.topics[key]
+        galaxies = {tag:self.galaxies[tag] for tag in by_tag}
+        return Catalog(galaxies,stars,dict(by_tag),topics)
+
     @classmethod
     def project(cls, activities, tags):
         galaxies, stars, anchors = {}, {}, {}

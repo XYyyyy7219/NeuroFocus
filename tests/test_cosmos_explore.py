@@ -109,6 +109,47 @@ class ExplorationTests(unittest.TestCase):
         self.assertEqual(self.archive.tabs.currentIndex(),0)
         self.assertEqual(self.archive.current,empty.key)
 
+    def test_shared_evolution_styles_and_calendar(self):
+        from datetime import date
+        d = self.d
+        first_star = next(iter(d.catalog.stars.values()))
+        old_start = 1650000000000
+        sid = self.db.start(old_start)
+        self.db.checkpoint(sid,[Entry("focus",old_start,6000)],old_start+6000,"ended",self.tag)
+        self.archive.refresh(True)
+        e = d.evolution
+        full = d.full_catalog
+        e.slider.setValue(0)
+        self.assertEqual(len(d.catalog.stars),1)
+        star = next(iter(d.catalog.stars.values()))
+        self.assertEqual(star.key[0],sid)
+        self.assertIs(star,full.stars[star.key])
+        self.assertEqual(e.day.date().toPython(),date.fromisoformat(star.activity.day))
+        e.speed.setCurrentIndex(2)
+        e.toggle()
+        e.step()
+        self.assertEqual(e.slider.value(),30)
+        e.latest()
+        self.assertFalse(e.timer.isActive())
+        self.assertEqual(len(d.catalog.stars),5)
+        self.assertEqual(d.catalog.stars[first_star.key].position,first_star.position)
+        before = d.view.volume.payload
+        d.toggle_colors(True)
+        self.assertNotEqual(d.view.volume.payload,before)
+        d.toggle_colors(False)
+        self.assertEqual(d.view.volume.payload,before)
+        pose = d.view.orbit.copy()
+        matrix = d.view.projection()
+        d.toggle_map(True)
+        self.assertNotEqual(matrix,d.view.projection())
+        d.toggle_map(False)
+        self.assertEqual(pose,d.view.orbit)
+        d.locate("star",star.key)
+        d.jump_calendar()
+        cal = self.archive.w.stats.calendar
+        self.assertEqual(cal.selected,date.fromisoformat(star.activity.day))
+        self.assertEqual(cal.data.days[cal.selected].ms,6000)
+
     def test_removed_topic_leaves_valid_parent(self):
         d = self.d
         d.navigate((self.tag,"动力学"))

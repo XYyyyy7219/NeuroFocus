@@ -49,13 +49,13 @@ class Orbit:
         lo,hi = limits or (1.35 if close else 5.0,160.)
         self.distance = max(lo, min(hi, self.distance*exp(-.15*max(-12,min(12,steps)))))
 
-    def matrix(self, width, height):
+    def matrix(self, width, height, fov=FOV):
         radial, _, up = self.basis()
         eye = self.target + radial*self.distance
         view = QMatrix4x4()
         view.lookAt(eye, self.target, up)
         projection = QMatrix4x4()
-        projection.perspective(FOV, max(1,width)/max(1,height), min(.05,self.distance*.012),
+        projection.perspective(fov, max(1,width)/max(1,height), min(.05,self.distance*.012),
                                max(700.,self.distance*8.))
         return projection*view
 

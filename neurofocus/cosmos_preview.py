@@ -47,6 +47,7 @@ class CosmosView(QOpenGLWidget):
         self.flight_from = self.flight_to = None
         self.allow_flight = True
         self.quality = 1
+        self.map_mode = False
         self.close_up = False
         self.volume = None
         self.pending_upload = False
@@ -139,10 +140,23 @@ class CosmosView(QOpenGLWidget):
         self.buffer = self.vao = None
         self.doneCurrent()
 
+    def camera(self):
+        """Use a narrow field from overhead while preserving the orbit target and scale."""
+        if self.map_mode and self.anchor is None:
+            distance = self.orbit.distance*tan(radians(FOV/2))/tan(radians(3.5))
+            return Orbit(0.,1.57079,distance,self.orbit.target),7.
+        return self.orbit,FOV
+
+    def projection(self):
+        camera,fov = self.camera()
+        return camera.matrix(self.width(),self.height(),fov)
+
     def screen_pass(self, name, aspect):
         program = self.programs[name]
         program.bind()
-        radial,right,up = self.orbit.basis()
+        camera,fov = self.camera()
+        radial,right,up = camera.basis()
+        self.gl.glUniform1f(program.uniformLocation("slope"),tan(radians(fov/2)))
         for key, value in (("radial",radial),("rightAxis",right),("upAxis",up)):
             program.setUniformValue(program.uniformLocation(key), value)
         self.gl.glUniform1f(program.uniformLocation("aspect"), aspect)
@@ -172,8 +186,9 @@ class CosmosView(QOpenGLWidget):
         self.gl.glBlendFunc(GL_ONE,GL_ONE_MINUS_SRC_COLOR)
         points = self.programs["points"]
         points.bind()
-        points.setUniformValue(points.uniformLocation("viewProjection"), self.orbit.matrix(width,height))
-        self.gl.glUniform1f(points.uniformLocation("focalPixels"), height/(2*tan(radians(FOV/2))))
+        camera,fov = self.camera()
+        points.setUniformValue(points.uniformLocation("viewProjection"),camera.matrix(width,height,fov))
+        self.gl.glUniform1f(points.uniformLocation("focalPixels"), height/(2*tan(radians(fov/2))))
         dust = points.uniformLocation("dust")
         self.gl.glUniform1i(dust, 0)
         self.gl.glDrawArrays(GL_POINTS, 0, ENV_COUNTS[self.quality])
@@ -198,14 +213,15 @@ class CosmosView(QOpenGLWidget):
     def draw_archive_stars(self,width,height):
         p = self.programs["stellar"]
         p.bind()
-        radial,right,up = self.orbit.basis()
-        eye = self.orbit.target+radial*self.orbit.distance
-        for key,value in (("viewProjection",self.orbit.matrix(width,height)),("eye",eye),
+        camera,fov = self.camera()
+        radial,right,up = camera.basis()
+        eye = camera.target+radial*camera.distance
+        for key,value in (("viewProjection",camera.matrix(width,height,fov)),("eye",eye),
                           ("radial",radial),("rightAxis",right),("upAxis",up)):
             p.setUniformValue(p.uniformLocation(key),value)
         gl = self.gl
         gl.glUniform2f(p.uniformLocation("viewport"),width,height)
-        gl.glUniform1f(p.uniformLocation("focalPixels"),height/(2*tan(radians(FOV/2))))
+        gl.glUniform1f(p.uniformLocation("focalPixels"),height/(2*tan(radians(fov/2))))
         gl.glUniform1i(p.uniformLocation("detail"),self.quality)
         gl.glUniform1i(p.uniformLocation("anchorIndex"),self.anchor_index)
         apparent = (height*self.anchor.radius/(2*tan(radians(FOV/2))*self.orbit.distance)
@@ -315,6 +331,10 @@ class CosmosView(QOpenGLWidget):
         self.camera_changed.emit()
         self.update()
 
+    def pan_map(self,dx,dy):
+        scale = 2*self.orbit.distance*tan(radians(FOV/2))/max(1,self.height())
+        self.orbit.target += QVector3D(-dx*scale,0,-dy*scale)
+
     def zoom_by(self, amount):
         self.flight.stop()
         single = self.volume.stars[0] if self.volume is not None and len(self.volume.stars)==1 else None
@@ -337,7 +357,7 @@ class CosmosView(QOpenGLWidget):
         if self.volume is None:
             return None
         o = self.orbit
-        state = (id(self.volume),self.anchor_index,self.width(),self.height(),o.yaw,o.pitch,o.distance,o.target.toTuple())
+        state = (id(self.volume),self.map_mode,self.anchor_index,self.width(),self.height(),o.yaw,o.pitch,o.distance,o.target.toTuple())
         if state!=self.picker_state:
             self.picker = StarPicker(self)
             self.picker_state = state
@@ -374,7 +394,9 @@ class CosmosView(QOpenGLWidget):
             self.dragged = True
         delta = event.position()-self.last_pointer
         self.last_pointer = event.position()
-        if event.buttons() & Qt.RightButton:
+        if self.map_mode and self.anchor is None:
+            self.pan_map(delta.x(),delta.y())
+        elif event.buttons() & Qt.RightButton:
             self.orbit.pan(delta.x(),delta.y(),self.height())
         elif event.buttons() & Qt.LeftButton:
             self.orbit.rotate(delta.x(),delta.y())
@@ -403,7 +425,9 @@ class CosmosView(QOpenGLWidget):
             self.home()
         elif key in turns:
             dx, dy = turns[key]
-            if event.modifiers() & Qt.ShiftModifier:
+            if self.map_mode and self.anchor is None:
+                self.pan_map(dx,dy)
+            elif event.modifiers() & Qt.ShiftModifier:
                 self.orbit.pan(dx,dy,self.height())
             else:
                 self.orbit.rotate(dx,dy)
