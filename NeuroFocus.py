@@ -15,7 +15,12 @@ from neurofocus.window import Window
 
 def verify_cosmos(window, activity, output):
     """Exercise the packaged Qt plugins and shaders against the isolated smoke ledger."""
-    from PySide6.QtCore import QEvent
+    from PySide6.QtCore import QEvent, QEventLoop
+    def wait_for_events(milliseconds):
+        loop = QEventLoop()
+        QTimer.singleShot(milliseconds,loop.quit)
+        loop.exec()
+
     archive = window.archive
     app = QApplication.instance()
     expected = {a.key:a.ms for a in archive.cut_rows if a.ms>0}
@@ -42,6 +47,21 @@ def verify_cosmos(window, activity, output):
         assert not image.isNull() and not view.failure
         buffers.append(list(view.render_size))
     assert buffers[0][0]<buffers[1][0]<buffers[2][0]
+    dialog.motion.click()
+    dialog.showMinimized()
+    wait_for_events(180)
+    first = view.frames
+    wait_for_events(250)
+    assert view.frames==first and not view.animation.isActive()
+    dialog.showNormal()
+    dialog.raise_()
+    dialog.activateWindow()
+    wait_for_events(350)
+    first = view.frames
+    wait_for_events(550)
+    resumed_frames = view.frames-first
+    assert resumed_frames>0 and view.animation.isActive(), "No frames after restore"
+    dialog.motion.click()
     assert dialog.grab().save(str(output/"cosmos-exe.jpg"),"JPG",91)
     dialog.toggle_clean()
     app.processEvents()
@@ -59,7 +79,8 @@ def verify_cosmos(window, activity, output):
     assert archive.db.total_changes==before
     assert archive.db.execute("PRAGMA integrity_check").fetchone()==("ok",)
     return dict(backend=backend,activities=len(expected),effective_ms=sum(expected.values()),
-                render_sizes=buffers,journal=True,clean_export=True,simulated_fallback=True)
+                render_sizes=buffers,journal=True,clean_export=True,simulated_fallback=True,
+                minimized_frames=0,resumed_frames=resumed_frames)
 
 
 def run():

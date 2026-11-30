@@ -6,4 +6,4 @@
 - 07a 提交 e98ca67。修正日志弧光、星云与星面独立控制、图形故障页的二维按钮。原生源码自检用临时档案贯通三档、日志、PNG 与故障返回。
 - 07b 兼容性检查使用 2.3 基线代码生成闰日跨午夜、有日志和已归档标签的临时库，再用 3.0 打开。SQL 转储与设置文件比对通过。构建前全量测试 101/101，293.525 秒。
 
-当前任务为 07b Windows 候选包验证。构建输出 `dist/universe-3.0-rc1/NeuroFocus`，日志 `build/gate07-package.log`。若 EXE 已生成，核实离线运行库、执行原生 `--smoke-test`、查看其截图和结果，再生成便携 ZIP 并从 D 盘的独立候选目录复核。同期五分钟隔离运行结果在 `build/gate07-soak`。完成后更新阶段 07 报告和 C 状态。正式目录与公开发布等待最终人工验收。
+07b 在延长测试中发现最小化会偶发绘制一帧，恢复后计时器活动但视口无出帧。已跳过最小化帧并在恢复时请求窗口和视口重绘，30 秒带仪表复测通过。提交主题 `U3-07b Verify resumed frame delivery before packaging`。最终构建输出 `dist/gate-C/NeuroFocus`，日志 `build/gate07-final-package.log`。早期包 dist/universe-3.0-rc1 已被取代。五分钟复测和 GPU 读数在 `build/gate07-final-soak`。核实这些测试，生成 ZIP，复制到独立 D 盘候选目录，运行 EXE 的隔离 --smoke-test，收录截图、哈希和阶段报告后提交 C。正式目录与公开发布等待最终人工验收。

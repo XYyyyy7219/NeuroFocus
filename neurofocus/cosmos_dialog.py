@@ -562,6 +562,15 @@ class CosmosDialog(QDialog):
             self.view.sync_motion()
             if self.isMinimized() and getattr(self,"evolution",None):
                 self.evolution.stop()
+            elif event.oldState() & Qt.WindowMinimized:
+                QTimer.singleShot(0,self,self.refresh_restored_view)
+
+    def refresh_restored_view(self):
+        if self.isMinimized() or not self.isVisible() or self.canvas.currentWidget() is not self.view:
+            return
+        self.view.update()
+        self.update()
+        self.windowHandle().requestUpdate()
 
     def set_scene(self, index):
         if self.archive_mode:

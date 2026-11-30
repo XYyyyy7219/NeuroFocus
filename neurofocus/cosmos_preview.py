@@ -180,7 +180,7 @@ class CosmosView(QOpenGLWidget):
             self.scaled_buffer = None
 
     def paintGL(self):
-        if self.failure or not self.vao:
+        if self.failure or not self.vao or self.window().isMinimized():
             return
         dpr = self.devicePixelRatioF()
         width, height = max(1,round(self.width()*dpr)), max(1,round(self.height()*dpr))
