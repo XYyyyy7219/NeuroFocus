@@ -46,6 +46,40 @@ class ExplorationTests(unittest.TestCase):
         self.app.processEvents()
         self.d.view.allow_flight = False
 
+    def test_journal_marker_tracks_text_and_preserves_star_size(self):
+        from array import array
+        from neurofocus.cosmos_scene import ENV_COUNTS
+        d = self.d
+        def sizes():
+            data = array("f",d.view.volume.payload)
+            return {s.key:data[8*(ENV_COUNTS[-1]+i)+6] for i,s in enumerate(d.view.volume.stars)}
+        before = sizes()
+        empty = next(s for s in d.view.volume.stars if not any(s.activity.note))
+        self.assertGreater(before[empty.key],0)
+        save_note(self.db.db,empty.key,("","只写收获","","",""))
+        self.archive.refresh(True)
+        after = sizes()
+        self.assertEqual(-before[empty.key],after.pop(empty.key))
+        before.pop(empty.key)
+        self.assertEqual(before,after)
+
+    def test_motion_preferences_and_visible_fallback(self):
+        d = self.d
+        d.cloud_action.setChecked(True)
+        self.assertTrue(self.archive.w.ctrl.settings.cosmos_cloud_motion)
+        d.reduce_motion.setChecked(True)
+        self.assertFalse(d.view.moving_clouds or d.view.allow_flight)
+        self.assertFalse(d.cloud_action.isEnabled())
+        d.reduce_motion.setChecked(False)
+        self.assertTrue(d.view.moving_clouds)
+        d.toggle_clean()
+        d.show_failure("测试图形错误")
+        self.assertFalse(d.clean)
+        self.assertFalse(d.back.isHidden())
+        self.assertIs(d.canvas.currentWidget(),d.error)
+        d.back.click()
+        self.assertFalse(d.isVisible())
+
     def test_return_restores_each_camera(self):
         d = self.d
         def shift():

@@ -60,9 +60,10 @@ void main() {
 from .cosmos_stellar_gl import NOISE
 
 ARCHIVE_SKY = "#version 330 core\n" + RAYS + NOISE + """
+uniform float cloudSeconds;
 void main(){
     vec3 d=rayDirection();
-    vec3 p=d*4.8+vec3(9.,4.,17.);
+    vec3 p=d*4.8+vec3(9.,4.,17.)+vec3(.006,-.003,.002)*cloudSeconds;
     float flow=cloud(p)+.42*cloud(2.3*p)+.15*cloud(5.1*p);
     float band=d.y+.46*d.x+.18*sin(3.*d.z)+.53;
     float veil=exp(-band*band*11.)*smoothstep(.39,1.06,flow);

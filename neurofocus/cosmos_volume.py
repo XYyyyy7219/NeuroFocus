@@ -43,7 +43,10 @@ class Volume:
         sectors = defaultdict(list)
         for s in stars:
             sectors[tuple(int(coord//3) for coord in s.position)].append(s)
-            points.extend((*s.position,*palette.get(s.activity.tag,s.color),2*s.radius,s.surface_seed))
+            # The sign carries the journal flag without another vertex attribute.
+            diameter = 2*s.radius
+            points.extend((*s.position,*palette.get(s.activity.tag,s.color),
+                           -diameter if any(s.activity.note) else diameter,s.surface_seed))
         galaxy_ids = catalog.galaxies if tag is None else (tag,)
         dust_count = 0
         for key in galaxy_ids:

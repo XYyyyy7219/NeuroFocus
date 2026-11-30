@@ -13,6 +13,55 @@ from neurofocus.storage import Store
 from neurofocus.window import Window
 
 
+def verify_cosmos(window, activity, output):
+    """Exercise the packaged Qt plugins and shaders against the isolated smoke ledger."""
+    from PySide6.QtCore import QEvent
+    archive = window.archive
+    app = QApplication.instance()
+    expected = {a.key:a.ms for a in archive.cut_rows if a.ms>0}
+    before = archive.db.total_changes
+    archive.stage.preview_action.trigger()
+    dialog = archive.stage.preview
+    assert dialog is not None
+    app.processEvents()
+    view = dialog.view
+    assert view.isValid() and not view.failure, view.failure or "OpenGL context unavailable"
+    assert {k:s.activity.ms for k,s in dialog.catalog.stars.items()}==expected
+    dialog.locate("star",activity.key)
+    view.flight.stop()
+    if view.flight_to is not None:
+        view.finish_flight()
+    app.processEvents()
+    assert view.anchor.key==activity.key and dialog.panel.isVisible()
+    assert activity.note[0] in dialog.note.toPlainText()
+    buffers = []
+    for index in range(3):
+        # Exercise the renderer without persisting a display preference in the smoke store.
+        view.set_quality(index)
+        image = view.grabFramebuffer()
+        assert not image.isNull() and not view.failure
+        buffers.append(list(view.render_size))
+    assert buffers[0][0]<buffers[1][0]<buffers[2][0]
+    assert dialog.grab().save(str(output/"cosmos-exe.jpg"),"JPG",91)
+    dialog.toggle_clean()
+    app.processEvents()
+    assert dialog.clean and not dialog.panel.isVisible()
+    assert view.grabFramebuffer().save(str(output/"cosmos-export.png"))
+    # Inject a diagnostic after successful native rendering to verify the recovery controls.
+    dialog.show_failure("隔离验收：模拟图形上下文不可用")
+    app.processEvents()
+    assert dialog.back.isVisible() and dialog.canvas.currentWidget() is dialog.error
+    assert dialog.grab().save(str(output/"cosmos-fallback.jpg"),"JPG",88)
+    backend = view.backend
+    dialog.back.click()
+    app.sendPostedEvents(None,QEvent.DeferredDelete)
+    assert archive.stage.preview is None and archive.stage.isVisible()
+    assert archive.db.total_changes==before
+    assert archive.db.execute("PRAGMA integrity_check").fetchone()==("ok",)
+    return dict(backend=backend,activities=len(expected),effective_ms=sum(expected.values()),
+                render_sizes=buffers,journal=True,clean_export=True,simulated_fallback=True)
+
+
 def run():
     smoke = len(sys.argv)==3 and sys.argv[1]=="--smoke-test"
     qa = Path(sys.argv[2]).resolve() if smoke else None
@@ -176,6 +225,7 @@ def run():
                     collection.close()
                     w.grab().save(str(qa/"learning-universe.png"))
                     assert h.sky.export(str(qa/"universe-export.png"))
+                    cosmos=verify_cosmos(w,a,qa)
                     w.navigate(0)
                     from dataclasses import replace
                     custom=replace(controller.profiles.create(),name="打包验证")
@@ -191,7 +241,7 @@ def run():
                     w.navigate(1)
                     w.stats.tabs.setCurrentWidget(w.stats.mode_stats)
                     assert w.stats.mode_stats.table.rowCount()>=1
-                    report=dict(success=True,platform=app.platformName(),focus_engine=True,
+                    report=dict(success=True,platform=app.platformName(),focus_engine=True,cosmos=cosmos,
                                 calendar=True,archive=True,immersive_sky=True,deep_sky=True,literature=True,
                                 frozen=getattr(sys,"frozen",False),history_rows=1,tag_distribution=True,
                                 tray_available=w.tray.isSystemTrayAvailable())

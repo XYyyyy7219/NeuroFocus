@@ -70,6 +70,9 @@ class CosmosView(QOpenGLWidget):
         self.animation.setInterval(41)
         self.animation.timeout.connect(self.update)
         self.moving_surface = False
+        self.moving_clouds = False
+        self.cloud_time = 0.
+        self.cloud_since = None
         self.animation_time = 0.
         self.running_since = None
 
@@ -162,6 +165,9 @@ class CosmosView(QOpenGLWidget):
         for key, value in (("radial",radial),("rightAxis",right),("upAxis",up)):
             program.setUniformValue(program.uniformLocation(key), value)
         self.gl.glUniform1f(program.uniformLocation("aspect"), aspect)
+        if name == "sky" and self.volume is not None:
+            elapsed = perf_counter()-self.cloud_since if self.cloud_since is not None else 0.
+            self.gl.glUniform1f(program.uniformLocation("cloudSeconds"), self.cloud_time+elapsed)
         if name == "surface":
             program.setUniformValue(program.uniformLocation("eye"), self.orbit.target+radial*self.orbit.distance)
             self.gl.glUniform1i(program.uniformLocation("detail"), self.quality)
@@ -275,14 +281,24 @@ class CosmosView(QOpenGLWidget):
         self.sync_motion()
 
     def sync_motion(self):
-        active = (self.moving_surface and self.isVisible() and not self.window().isMinimized()
-                  and self.anchor is not None and not self.failure)
-        if active and not self.animation.isActive():
-            self.running_since = perf_counter()
-            self.animation.start()
-        elif not active and self.animation.isActive():
-            self.animation_time += perf_counter()-self.running_since
+        visible = self.isVisible() and not self.window().isMinimized() and not self.failure
+        now = perf_counter()
+        surface = visible and self.moving_surface and self.anchor is not None
+        clouds = visible and self.moving_clouds and self.volume is not None
+        if surface and self.running_since is None:
+            self.running_since = now
+        elif not surface and self.running_since is not None:
+            self.animation_time += now-self.running_since
             self.running_since = None
+        if clouds and self.cloud_since is None:
+            self.cloud_since = now
+        elif not clouds and self.cloud_since is not None:
+            self.cloud_time += now-self.cloud_since
+            self.cloud_since = None
+        if surface or clouds:
+            if not self.animation.isActive():
+                self.animation.start()
+        else:
             self.animation.stop()
 
     def hideEvent(self,event):

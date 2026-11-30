@@ -103,6 +103,11 @@ class CosmosDialog(QDialog):
             self.reduce_motion.setCheckable(True)
             self.reduce_motion.setChecked(parent.h.w.ctrl.settings.sky_low_motion)
             self.reduce_motion.toggled.connect(self.set_reduced_motion)
+            self.cloud_action = self.options_menu.addAction("星云缓慢流动")
+            self.cloud_action.setCheckable(True)
+            self.cloud_action.setChecked(parent.h.w.ctrl.settings.cosmos_cloud_motion)
+            self.cloud_action.setEnabled(not self.reduce_motion.isChecked())
+            self.cloud_action.toggled.connect(self.set_cloud_motion)
         self.options_menu.addAction("全屏探索　F11",self.toggle_fullscreen)
         self.options_menu.addAction("纯净观测　F9",self.toggle_clean)
         for index,label in enumerate(("低画质","中画质","高画质")):
@@ -164,7 +169,7 @@ class CosmosDialog(QDialog):
         self.source.setTextFormat(Qt.PlainText)
         footer.addWidget(self.source)
         footer.addStretch()
-        footer.addWidget(QLabel("亮点为活动，云气为尘埃    ·    左拖旋转   右拖平移   滚轮缩放"
+        footer.addWidget(QLabel("星点为活动　弧光为日志　云气为背景"
                                if self.archive_mode else "左拖旋转   右拖平移   滚轮缩放"))
         self.fold = QPushButton("学习档案")
         self.fold.setCheckable(True)
@@ -194,6 +199,7 @@ class CosmosDialog(QDialog):
                 shortcut.activated.connect(fn)
             settings = parent.h.w.ctrl.settings
             self.quality.setCurrentIndex(settings.cosmos_quality)
+            self.view.moving_clouds = settings.cosmos_cloud_motion and not settings.sky_low_motion
             self.view.flight.setDuration(settings.cosmos_flight_ms)
             self.view.allow_flight = not settings.sky_low_motion and settings.cosmos_flight_ms>0
             self.quality.currentIndexChanged.connect(lambda i:parent.h.w.configure(cosmos_quality=i))
@@ -206,9 +212,17 @@ class CosmosDialog(QDialog):
         self.view.flight.setDuration(ms)
         self.view.allow_flight = ms>0 and not self.reduce_motion.isChecked()
 
+    def set_cloud_motion(self,on):
+        self.parent().h.w.configure(cosmos_cloud_motion=on)
+        self.view.moving_clouds = on and not self.reduce_motion.isChecked()
+        self.view.sync_motion()
+
     def set_reduced_motion(self,on):
         self.parent().low_motion(on)
         self.view.allow_flight = not on and self.view.flight.duration()>0
+        self.cloud_action.setEnabled(not on)
+        self.view.moving_clouds = self.cloud_action.isChecked() and not on
+        self.view.sync_motion()
         if on:
             self.view.flight.stop()
             self.motion.setChecked(False)
@@ -517,7 +531,8 @@ class CosmosDialog(QDialog):
             if -1.<p.z()<1. and abs(p.x())<1. and abs(p.y())<1.:
                 a = mark.activity
                 title = mark.topic or self.catalog.galaxies[a.tag].name
-                self.marker.setText(f"{title[:26]}  ·  {a.day}  ·  {a.ms/60000:.1f} 分钟")
+                journal = "  ·  有日志" if any(a.note) else ""
+                self.marker.setText(f"{title[:26]}  ·  {a.day}  ·  {a.ms/60000:.1f} 分钟{journal}")
                 self.marker.adjustSize()
                 self.marker.move(max(0,min(width-self.marker.width(),round((1+p.x())*width*.5)+8)),
                                  max(0,min(height-self.marker.height(),round((1-p.y())*height*.5)+8)))
@@ -569,7 +584,15 @@ class CosmosDialog(QDialog):
             self.show_failure("当前图形环境未能创建桌面 OpenGL 3.3 视口。")
 
     def show_failure(self,reason):
+        if self.clean:
+            self.toggle_clean()
+        self.view.flight.stop()
         self.canvas.setCurrentWidget(self.error)
+        self.back.show()
+        self.back.setFocus()
+        if self.evolution:
+            self.evolution.stop()
+            self.evolution.hide()
         self.error.setText("此设备暂时无法显示三维预览。可点击“返回二维”继续查看学习星图。\n"+reason[:380])
-        for control in (self.scene,self.reset,self.quality):
+        for control in (self.scene,self.topic,self.reset,self.quality,self.observe,self.motion,self.search,self.options):
             control.setEnabled(False)

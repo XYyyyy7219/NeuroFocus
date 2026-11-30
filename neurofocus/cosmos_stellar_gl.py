@@ -39,7 +39,7 @@ uniform int diskPass, anchorIndex;
 uniform float anchorPixels;
 noperspective out vec2 pixel;
 flat out vec3 starPosition, starTint;
-flat out float screenRadius, starRadius, identity, visibility;
+flat out float screenRadius, starRadius, identity, visibility, journalMark;
 void corner(vec2 signXY, float halfWidth, vec4 anchor) {
     pixel=signXY*halfWidth;
     gl_Position=anchor+vec4(pixel*2./viewport*anchor.w,0.,0.);
@@ -52,13 +52,16 @@ void main() {
     bool neighbour = anchorIndex>=0 && gl_PrimitiveIDIn!=anchorIndex;
     visibility = neighbour ? 1.-smoothstep(1.8,18.,anchorPixels) : 1.;
     if(visibility<=.001) return;
-    float r=focalPixels*v[0].radius/max(c.w,.0001);
+    float radius=abs(v[0].radius);
+    float r=focalPixels*radius/max(c.w,.0001);
     if(diskPass!=0 && r<1.0) return;
     // Expand for perspective at very close range and away from the optical axis.
     float extent=max(4.,r*2.1)*(1.+.4*length(c.xy/c.w));
+    journalMark=(v[0].radius<0. && anchorIndex<0) ? smoothstep(.65,1.6,r) : 0.;
+    if(journalMark>0.) extent=max(extent,2.*r+4.);
     vec2 margin=extent*2./viewport;
     if(any(greaterThan(abs(c.xy/c.w),1.+margin))) return;
-    screenRadius=r; starRadius=v[0].radius; identity=v[0].id;
+    screenRadius=r; starRadius=radius; identity=v[0].id;
     starPosition=v[0].pos; starTint=v[0].tint;
     corner(vec2(-1,-1),extent,c); corner(vec2(1,-1),extent,c);
     corner(vec2(-1,1),extent,c); corner(vec2(1,1),extent,c); EndPrimitive();
@@ -68,7 +71,7 @@ void main() {
 FRAGMENT = "#version 330 core\n" + NOISE + """
 noperspective in vec2 pixel;
 flat in vec3 starPosition, starTint;
-flat in float screenRadius, starRadius, identity, visibility;
+flat in float screenRadius, starRadius, identity, visibility, journalMark;
 uniform int diskPass, detail;
 uniform float seconds;
 uniform vec3 eye, radial, rightAxis, upAxis;
@@ -109,7 +112,8 @@ void main(){
             halo+=.11*arc*smoothstep(.43,.75,streamer);
         }
         float glow=mix(psf,halo*(1.-smoothstep(1.5,1.9,r)),resolve);
-        color=vec4(starTint*glow*visibility,1.); return;
+        float arc=exp(-2.*abs(px-(screenRadius*1.42+2.)))*smoothstep(.18,.43,pixel.y/max(px,.01));
+        color=vec4((starTint*glow+vec3(.57,.72,.78)*arc*journalMark*.68)*visibility,1.); return;
     }
     float aa=max(fwidth(r),.0002);
     if(r>1.+aa || along<=0.) discard;

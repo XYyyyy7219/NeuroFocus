@@ -24,6 +24,7 @@ class Settings:
     notify: bool = True
     tray: bool = True
     sky_low_motion: bool = False
+    cosmos_cloud_motion: bool = False
     cosmos_quality: int = 1
     cosmos_flight_ms: int = 300
     literary: bool = True
