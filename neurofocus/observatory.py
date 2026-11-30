@@ -295,14 +295,7 @@ class Observatory(QWidget):
         self.links.hide()
         self.panel.show()
 
-    def show_detail(self,key):
-        self.detail_key=key
-        self.h.select(key)
-        a=self.h.items.get(key)
-        if a is None: return
-        self.position_panel()
-        self.panel_title.setText("恒星观测   /   学习活动")
-        self.matches.hide()
+    def activity_html(self,a):
         sid=a.key[0]
         row=self.h.db.execute("SELECT config FROM session_protocol WHERE sid=?",(sid,)).fetchone()
         micro=self.h.db.execute("SELECT sum(micro_count),sum(micro) FROM days WHERE sid=?",(sid,)).fetchone()
@@ -317,7 +310,17 @@ class Observatory(QWidget):
         for name,value in zip(("学习收获","疑问与思考","下一步","学习体验"),a.note[1:]):
             if value: parts.append(f"<p><b>{name}</b><br>{safe(value)}</p>")
         if not any(a.note): parts.append("<p>可在「日志」中为这次学习补记一句话。</p>")
-        html="".join(parts)
+        return "".join(parts)
+
+    def show_detail(self,key):
+        self.detail_key=key
+        self.h.select(key)
+        a=self.h.items.get(key)
+        if a is None: return
+        self.position_panel()
+        self.panel_title.setText("恒星观测   /   学习活动")
+        self.matches.hide()
+        html=self.activity_html(a)
         if html!=getattr(self,"_html",None):
             self._html=html
             self.note.setHtml(html)

@@ -1,10 +1,11 @@
 """Modeless, optional laboratory window owned by the 2D sky."""
 from PySide6.QtCore import Qt, QTimer, QSignalBlocker, QEvent
-from PySide6.QtGui import QVector3D
+from PySide6.QtGui import QVector3D, QShortcut, QKeySequence
+from .cosmos_search import ArchiveSearch
 from .cosmos_catalog import Catalog, FORMS
 from .cosmos_volume import Volume
 from PySide6.QtWidgets import (QComboBox, QDialog, QHBoxLayout, QLabel, QPushButton,
-                               QStackedWidget, QVBoxLayout)
+                               QStackedWidget, QVBoxLayout, QFrame, QWidget, QTextBrowser, QMenu)
 from .cosmos_preview import CosmosView
 
 
@@ -15,6 +16,9 @@ class CosmosDialog(QDialog):
         self.catalog = None
         self.labels = []
         self.star_index = 0
+        self.panel_key = None
+        self.selected_key = None
+        self.hover_key = None
         self.scope = ()
         self.cameras = {}
         self.setAttribute(Qt.WA_DeleteOnClose)
@@ -33,7 +37,8 @@ class CosmosDialog(QDialog):
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0,0,0,0)
         layout.setSpacing(0)
-        header = QHBoxLayout()
+        self.top = QWidget()
+        header = QHBoxLayout(self.top)
         header.setContentsMargins(14,9,14,9)
         title = QLabel("学习宇宙" if self.archive_mode else "三维星图")
         title.setObjectName("title")
@@ -54,6 +59,11 @@ class CosmosDialog(QDialog):
         self.up.hide()
         header.addWidget(self.up)
         header.addStretch()
+        self.search = QPushButton("定位")
+        self.search.setToolTip("搜索学科、主题或日志（Ctrl+F）")
+        self.search.clicked.connect(self.find_target)
+        header.addWidget(self.search)
+        self.search.setVisible(self.archive_mode)
         self.observe = QPushButton("观测恒星")
         self.observe.clicked.connect(self.observe_star)
         self.motion = QPushButton("星面动态")
@@ -71,10 +81,32 @@ class CosmosDialog(QDialog):
         self.back = QPushButton("返回二维")
         self.back.clicked.connect(self.close)
         header.addWidget(self.back)
-        layout.addLayout(header)
+        self.options = QPushButton("视图")
+        self.options.setAccessibleName("探索视图选项")
+        self.options_menu = QMenu(self.options)
+        self.options.setMenu(self.options_menu)
+        self.options_menu.addAction("全屏探索　F11",self.toggle_fullscreen)
+        self.options_menu.addAction("纯净观测　F9",self.toggle_clean)
+        for index,label in enumerate(("低画质","中画质","高画质")):
+            self.options_menu.addAction(label,lambda checked=False,q=index:self.quality.setCurrentIndex(q))
+        self.options_menu.addAction("复位视角",lambda:self.view.home())
+        self.options_menu.addAction("返回二维",self.close)
+        if self.archive_mode:
+            for control in (self.reset,self.quality,self.back):
+                control.hide()
+            header.addWidget(self.options)
+        layout.addWidget(self.top)
         self.canvas = QStackedWidget()
         self.view = CosmosView()
         self.canvas.addWidget(self.view)
+        self.marker = QLabel(self.view)
+        self.marker.setAttribute(Qt.WA_TransparentForMouseEvents)
+        self.marker.setTextFormat(Qt.PlainText)
+        self.marker.setStyleSheet("background:#182431;color:#f2ddba;padding:3px 6px;border-radius:4px;")
+        self.marker.hide()
+        self.view.hovered.connect(self.hover_star)
+        self.view.picked.connect(self.select_star)
+        self.view.activated.connect(self.enter_star)
         self.view.camera_changed.connect(self.reposition_labels)
         self.motion.toggled.connect(self.view.set_motion)
         self.error = QLabel()
@@ -82,8 +114,30 @@ class CosmosDialog(QDialog):
         self.error.setAlignment(Qt.AlignCenter)
         self.error.setTextFormat(Qt.PlainText)
         self.canvas.addWidget(self.error)
-        layout.addWidget(self.canvas,1)
-        footer = QHBoxLayout()
+        self.body = QHBoxLayout()
+        self.body.setSpacing(0)
+        self.body.addWidget(self.canvas,1)
+        self.panel = QFrame()
+        self.panel.setMaximumWidth(292)
+        self.panel.setMinimumWidth(215)
+        col = QVBoxLayout(self.panel)
+        col.setContentsMargins(14,10,14,10)
+        col.addWidget(QLabel("学习档案"))
+        self.note = QTextBrowser()
+        self.note.setOpenLinks(False)
+        self.note.setStyleSheet("background:transparent;color:#d8dce3;border:0;")
+        col.addWidget(self.note)
+        self.edit_note = QPushButton()
+        self.edit_note.clicked.connect(self.edit_current)
+        col.addWidget(self.edit_note)
+        jump = QPushButton("查看当天时间轴")
+        jump.clicked.connect(self.jump_time)
+        col.addWidget(jump)
+        self.body.addWidget(self.panel)
+        self.panel.hide()
+        layout.addLayout(self.body,1)
+        self.bottom = QWidget()
+        footer = QHBoxLayout(self.bottom)
         footer.setContentsMargins(14,6,14,7)
         self.source = QLabel()
         self.source.setTextFormat(Qt.PlainText)
@@ -91,7 +145,17 @@ class CosmosDialog(QDialog):
         footer.addStretch()
         footer.addWidget(QLabel("亮点为活动，云气为尘埃    ·    左拖旋转   右拖平移   滚轮缩放"
                                if self.archive_mode else "左拖旋转   右拖平移   滚轮缩放"))
-        layout.addLayout(footer)
+        self.fold = QPushButton("学习档案")
+        self.fold.setCheckable(True)
+        self.fold.toggled.connect(self.sync_panel)
+        footer.addWidget(self.fold)
+        self.fold.hide()
+        layout.addWidget(self.bottom)
+        self.clean = False
+        self.leave_clean = QPushButton("退出纯净观测",self.view)
+        self.leave_clean.move(12,12)
+        self.leave_clean.clicked.connect(self.toggle_clean)
+        self.leave_clean.hide()
         self.view.panorama_requested.connect(self.panorama)
         self.topic.currentIndexChanged.connect(self.choose_topic)
         self.scene.currentIndexChanged.connect(self.set_scene)
@@ -99,10 +163,95 @@ class CosmosDialog(QDialog):
         self.reset.clicked.connect(self.view.home)
         self.view.failed.connect(self.show_failure, Qt.QueuedConnection)
         if self.archive_mode:
+            for seq,fn in (("Ctrl+F",self.find_target),("F",self.focus_selected),("F9",self.toggle_clean),("F11",self.toggle_fullscreen)):
+                shortcut = QShortcut(QKeySequence(seq),self)
+                shortcut.activated.connect(fn)
             self.view.allow_flight = not parent.h.w.ctrl.settings.sky_low_motion
             self.refresh_archive(rows,tags)
         else:
             self.set_scene(0)
+
+    def toggle_fullscreen(self):
+        if self.isFullScreen():
+            self.showMaximized() if self.was_maximized else self.showNormal()
+        else:
+            self.was_maximized = self.isMaximized()
+            self.showFullScreen()
+
+    def toggle_clean(self):
+        self.clean = not self.clean
+        self.top.setVisible(not self.clean)
+        self.bottom.setVisible(not self.clean)
+        self.leave_clean.setVisible(self.clean)
+        self.leave_clean.raise_()
+        self.sync_panel()
+        self.reposition_labels()
+        self.view.setFocus()
+
+    def sync_panel(self):
+        star = self.view.anchor
+        self.panel_key = star.key if star else None
+        self.fold.setVisible(star is not None)
+        show = star is not None and self.fold.isChecked() and not self.clean
+        self.panel.setVisible(show)
+        if show:
+            self.note.setHtml(self.parent().activity_html(star.activity))
+            self.edit_note.setText("编辑学习日志" if any(star.activity.note) else "写一条学习日志")
+
+    def edit_current(self):
+        star = self.view.anchor
+        if star is None:
+            return
+        from .archive_widgets import JournalEditor
+        archive = self.parent().h
+        JournalEditor(self,archive.db,star.activity,archive.tags[star.activity.tag].name).exec()
+        archive.refresh(True)
+        if star.key in self.catalog.stars and self.view.anchor is None:
+            self.locate("star",star.key)
+
+    def jump_time(self):
+        archive = self.parent().h
+        star = self.view.anchor
+        if star is not None and star.key in archive.items:
+            archive.select(star.key)
+            archive.jump_time()
+            self.close()
+
+    def find_target(self):
+        search = ArchiveSearch(self)
+        if search.exec() and search.result:
+            self.locate(*search.result)
+        search.deleteLater()
+
+    def locate(self,kind,key):
+        if kind=="scope":
+            self.navigate(key)
+            return
+        star = self.catalog.stars.get(key)
+        if star is None:
+            return
+        scope = (star.activity.tag,star.topic) if star.topic else (star.activity.tag,)
+        self.navigate(scope)
+        # A shortcut through an unvisited scope should return to its fitted view.
+        if self.view.flight.state()==self.view.flight.State.Running:
+            self.view.flight.stop()
+            self.view.finish_flight()
+        self.enter_star(star)
+
+    def select_star(self,star):
+        self.selected_key = star.key if star else None
+        self.reposition_labels()
+
+    def hover_star(self,star):
+        key = star.key if star else None
+        if key!=self.hover_key:
+            self.hover_key = key
+            self.reposition_labels()
+
+    def focus_selected(self):
+        star = self.catalog.stars.get(self.selected_key)
+        if star and not self.view.anchor:
+            self.enter_star(star)
 
     def valid_scope(self,scope):
         if len(scope)==2:
@@ -130,6 +279,7 @@ class CosmosDialog(QDialog):
         if view.anchor is None:
             self.cameras[self.scope] = origin
         self.scope = scope
+        self.selected_key = self.hover_key = None
         self.set_selectors()
         self.load_volume(True)
         destination = self.cameras.get(scope,view.orbit) if restore else view.orbit
@@ -151,11 +301,19 @@ class CosmosDialog(QDialog):
     def panorama(self):
         self.navigate(())
 
-    def reject(self):
-        if self.archive_mode and (self.scope or self.view.anchor is not None):
-            self.ascend()
+    def keyPressEvent(self,event):
+        if self.archive_mode and event.key()==Qt.Key_Escape:
+            if self.clean:
+                self.toggle_clean()
+            elif self.view.anchor is not None or self.scope:
+                self.ascend()
+            elif self.isFullScreen():
+                self.toggle_fullscreen()
+            else:
+                self.close()
+            event.accept()
         else:
-            super().reject()
+            super().keyPressEvent(event)
 
     def refresh_archive(self,rows,tags):
         if not self.archive_mode:
@@ -186,6 +344,10 @@ class CosmosDialog(QDialog):
             else:
                 self.view.orbit.target += QVector3D(*updated.position)-QVector3D(*old.position)
                 self.view.anchor = updated
+        visible_keys = {s.key for s in v.stars}
+        if self.selected_key not in visible_keys:
+            self.selected_key = None
+        self.hover_key = None
         self.view.set_volume(v,reframe)
         self.observe.setEnabled(bool(v.stars))
         self.rebuild_labels(key)
@@ -197,6 +359,7 @@ class CosmosDialog(QDialog):
             prefix = FORMS[self.catalog.galaxies[key].form] if key is not None else f"{len(self.catalog.galaxies)} 个学科"
             self.source.setText(f"{origin} · {name or prefix} · {len(v.stars):,} 次活动")
         self.scope_summary = self.source.text()
+        self.sync_panel()
         self.reposition_labels()
         self.view.setFocus()
 
@@ -208,10 +371,14 @@ class CosmosDialog(QDialog):
             self.enter_star(star)
 
     def enter_star(self,star):
+        self.selected_key = star.key
+        self.hover_key = None
         origin = self.view.orbit.copy()
         if self.view.anchor is None:
             self.cameras[self.scope] = origin
         self.view.focus_star(star)
+        self.fold.setChecked(True)
+        self.sync_panel()
         self.view.move_camera(origin,self.view.orbit)
         self.view.setFocus()
 
@@ -220,14 +387,19 @@ class CosmosDialog(QDialog):
             widget.hide()
             widget.deleteLater()
         self.labels = []
-        if tag is not None:
+        if len(self.scope)==2:
             return
-        for key,galaxy in list(self.catalog.galaxies.items())[:24]:
-            members = self.catalog.by_tag[key]
-            center = tuple(sum(s.position[i] for s in members)/len(members) for i in range(3))
-            widget = QLabel(galaxy.name+"  ·  "+str(len(members)),self.view)
-            widget.setTextFormat(Qt.PlainText)
-            widget.setAttribute(Qt.WA_TransparentForMouseEvents)
+        if tag is None:
+            entries = [((k,),g.name,g.center,len(self.catalog.by_tag[k])) for k,g in self.catalog.galaxies.items()]
+        else:
+            counts = {}
+            for s in self.catalog.by_tag[tag]:
+                counts[s.topic] = counts.get(s.topic,0)+1
+            entries = [(k,k[1],pos,counts[k[1]]) for k,pos in self.catalog.topics.items() if k[0]==tag]
+        for scope,name,center,count in sorted(entries,key=lambda e:-e[3])[:24]:
+            widget = QPushButton(name[:22]+"  ·  "+str(count),self.view)
+            widget.setAccessibleName(name)
+            widget.clicked.connect(lambda _,path=scope:self.navigate(path))
             widget.setStyleSheet("color:#c9c5b9;background:rgba(12,18,28,145);padding:1px 4px;font-size:11px;")
             widget.adjustSize()
             self.labels.append((widget,QVector3D(*center)))
@@ -235,6 +407,8 @@ class CosmosDialog(QDialog):
     def reposition_labels(self):
         star = self.view.anchor
         if self.archive_mode:
+            if (star.key if star else None)!=self.panel_key:
+                self.sync_panel()
             self.observe.setText("下一颗" if star else "观测恒星")
             self.up.setVisible(bool(self.scope) or star is not None)
             self.motion.setEnabled(star is not None)
@@ -244,11 +418,25 @@ class CosmosDialog(QDialog):
                 self.source.setText(f"{a.day}  ·  {label}  ·  {a.ms/60000:.1f} 分钟  ·  {a.mode_name}")
             elif self.view.volume is not None and hasattr(self,"scope_summary"):
                 self.source.setText(self.scope_summary)
-        if not self.labels:
+        mark = self.catalog.stars.get(self.hover_key or self.selected_key) if self.catalog else None
+        self.marker.hide()
+        if not self.labels and not mark:
             return
         width,height = self.view.width(),self.view.height()
         mat = self.view.orbit.matrix(width,height)
         occupied = []
+        if mark and not star and not self.clean:
+            p = mat.map(QVector3D(*mark.position))
+            if -1.<p.z()<1. and abs(p.x())<1. and abs(p.y())<1.:
+                a = mark.activity
+                title = mark.topic or self.catalog.galaxies[a.tag].name
+                self.marker.setText(f"{title[:26]}  ·  {a.day}  ·  {a.ms/60000:.1f} 分钟")
+                self.marker.adjustSize()
+                self.marker.move(max(0,min(width-self.marker.width(),round((1+p.x())*width*.5)+8)),
+                                 max(0,min(height-self.marker.height(),round((1-p.y())*height*.5)+8)))
+                self.marker.show()
+                self.marker.raise_()
+                occupied.append(self.marker.geometry())
         for widget,center in self.labels:
             p = mat.map(center)
             single = self.view.volume is not None and len(self.view.volume.stars)==1
@@ -256,14 +444,14 @@ class CosmosDialog(QDialog):
                    if single else 10)
             widget.move(round((1+p.x())*width*.5+7),round((1-p.y())*height*.5+gap))
             rect = widget.geometry()
-            show = (not star and -1.<p.z()<1. and self.view.rect().contains(rect)
+            show = (not self.clean and not star and -1.<p.z()<1. and self.view.rect().contains(rect)
                     and not any(rect.intersects(other) for other in occupied))
             widget.setVisible(show)
             if show: occupied.append(rect)
 
     def resizeEvent(self,event):
         super().resizeEvent(event)
-        if self.labels:
+        if self.archive_mode:
             QTimer.singleShot(0,self,self.reposition_labels)
 
     def changeEvent(self,event):

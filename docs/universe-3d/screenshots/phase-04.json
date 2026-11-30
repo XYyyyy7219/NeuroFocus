@@ -1,0 +1,13 @@
+{
+  "backend": "Intel(R) Iris(R) Xe Graphics / 3.3.0 - Build 32.0.101.6790",
+  "activities": 10000,
+  "first_pick_ms": 106.803,
+  "cached_pick_mean_ms": 0.0095,
+  "search_ms": 69.83,
+  "search_matches": 426,
+  "restore": true,
+  "interrupt": true,
+  "log": true,
+  "pure_view": true,
+  "integrity": "ok"
+}

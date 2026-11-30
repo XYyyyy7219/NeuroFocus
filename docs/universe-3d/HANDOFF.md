@@ -4,4 +4,4 @@ A、B 均已批准。分支 feature/learning-universe-3d，二维基线 8f3bf03�
 
 当前 04a 已实现全景、学科、显式主题和恒星导航，停靠镜头按范围保存，Esc 逐层恢复，Home 回到全景，过渡可中断。主要修改 cosmos_scene、cosmos_preview、cosmos_volume、cosmos_dialog，新增 tests/test_cosmos_explore.py。三维专项 11/11，含四层往返和主题失效回退。提交主题 `U3-04a Restore camera poses across archive depths`。
 
-接下来 04b 实现点击摘要、双击聚焦、悬停及学科/主题/日志检索，在原生窗内验证坐标和键盘。然后 04c 接入原有日志和时间轴，收集本阶段原生证据。
+04a 提交 184a7a9。04b/c 已完成鼠标与键盘选星、日志搜索、独立恒星观测、日志补记、纯净视图及跳转。三维专项 12/12，一万项原生检查通过，证据见[探索阶段报告](reports/phase-04.md)。当前检查点主题 `U3-04bc Verify star picking, archive search and journal observation`。确认全量回归后进入 05a，复用档案已有日期边界与播放语义。

@@ -70,6 +70,45 @@ class ExplorationTests(unittest.TestCase):
         self.assertEqual(d.scope,())
         self.assertIsNone(d.view.anchor)
 
+    def test_search_pick_and_log_inspection(self):
+        from neurofocus.cosmos_search import ArchiveSearch
+        from PySide6.QtCore import QPointF
+        from PySide6.QtGui import QVector3D
+        d = self.d
+        dialog = ArchiveSearch(d)
+        self.addCleanup(dialog.close)
+        dialog.query.setText("运动学")
+        dialog.first()
+        self.assertEqual(dialog.result,("scope",(self.tag,"运动学")))
+        d.locate(*dialog.result)
+        star = d.view.volume.stars[0]
+        projected = d.view.orbit.matrix(d.view.width(),d.view.height()).map(QVector3D(*star.position))
+        pos = QPointF((1+projected.x())*d.view.width()/2,(1-projected.y())*d.view.height()/2)
+        found = d.view.star_at(pos)
+        self.assertEqual(found.key,star.key)
+        QTest.mouseClick(d.view,Qt.LeftButton,pos=pos.toPoint())
+        self.assertEqual(d.selected_key,star.key)
+        QTest.mouseDClick(d.view,Qt.LeftButton,pos=pos.toPoint())
+        self.assertEqual(d.view.anchor.key,star.key)
+        self.assertIn("运动学",d.note.toPlainText())
+        d.toggle_clean()
+        self.assertTrue(d.top.isHidden())
+        self.assertTrue(d.panel.isHidden())
+        QTest.keyClick(d.view,Qt.Key_Escape)
+        self.assertFalse(d.clean)
+        self.assertEqual(d.view.anchor.key,star.key)
+        with self.db.db:
+            save_note(self.db.db,star.key,("运动学","速度是位移的时间导数","","",""))
+        self.archive.refresh(True)
+        self.assertIn("时间导数",d.note.toPlainText())
+        empty = next(s for s in d.catalog.stars.values() if not any(s.activity.note))
+        d.locate("star",empty.key)
+        self.assertEqual(d.edit_note.text(),"写一条学习日志")
+        self.assertIn("补记",d.note.toPlainText())
+        d.jump_time()
+        self.assertEqual(self.archive.tabs.currentIndex(),0)
+        self.assertEqual(self.archive.current,empty.key)
+
     def test_removed_topic_leaves_valid_parent(self):
         d = self.d
         d.navigate((self.tag,"动力学"))

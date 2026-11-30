@@ -9,6 +9,7 @@ from PySide6.QtOpenGLWidgets import QOpenGLWidget
 from shiboken6 import delete
 
 from .cosmos_scene import DUST_COUNTS, ENV_COUNTS, FOV, Orbit, SAMPLE_COUNT, STRIDE, sample_volume
+from .cosmos_selection import StarPicker
 from . import cosmos_shaders as shaders
 from . import cosmos_stellar_gl as stellar
 
@@ -21,6 +22,9 @@ class CosmosView(QOpenGLWidget):
     failed = Signal(str)
     camera_changed = Signal()
     panorama_requested = Signal()
+    hovered = Signal(object)
+    picked = Signal(object)
+    activated = Signal(object)
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -52,6 +56,11 @@ class CosmosView(QOpenGLWidget):
         self.programs = {}
         self.buffer = self.vao = None
         self.last_pointer = None
+        self.pressed_at = None
+        self.dragged = False
+        self.picker_state = None
+        self.picker = None
+        self.setMouseTracking(True)
         self.init_ms = 0.
         self.anchor = None
         self.anchor_index = -1
@@ -270,6 +279,7 @@ class CosmosView(QOpenGLWidget):
 
     def set_volume(self, volume, reframe=True):
         self.volume = volume
+        self.picker_state = self.picker = None
         self.pending_upload = True
         if self.anchor is not None and not reframe:
             self.anchor_index = volume.stars.index(self.anchor)
@@ -323,16 +333,45 @@ class CosmosView(QOpenGLWidget):
         self.quality = index
         self.update()
 
+    def star_at(self,pos):
+        if self.volume is None:
+            return None
+        o = self.orbit
+        state = (id(self.volume),self.anchor_index,self.width(),self.height(),o.yaw,o.pitch,o.distance,o.target.toTuple())
+        if state!=self.picker_state:
+            self.picker = StarPicker(self)
+            self.picker_state = state
+        return self.picker.at(pos)
+
+    def mouseDoubleClickEvent(self,event):
+        if event.button()==Qt.LeftButton and self.volume is not None:
+            self.dragged = True
+            star = self.star_at(event.position())
+            if star is not None:
+                self.activated.emit(star)
+            event.accept()
+        else:
+            super().mouseDoubleClickEvent(event)
+
+    def leaveEvent(self,event):
+        self.hovered.emit(None)
+        super().leaveEvent(event)
+
     def mousePressEvent(self, event):
         self.flight.stop()
         if event.button() in (Qt.LeftButton,Qt.RightButton):
             self.setFocus()
-            self.last_pointer = event.position()
+            self.last_pointer = self.pressed_at = event.position()
+            self.dragged = False
             event.accept()
 
     def mouseMoveEvent(self, event):
         if self.last_pointer is None:
+            if self.volume is not None and not event.buttons():
+                self.hovered.emit(self.star_at(event.position()))
             return
+        if self.pressed_at is not None and (event.position()-self.pressed_at).manhattanLength()>=4:
+            self.dragged = True
         delta = event.position()-self.last_pointer
         self.last_pointer = event.position()
         if event.buttons() & Qt.RightButton:
@@ -343,7 +382,9 @@ class CosmosView(QOpenGLWidget):
         self.update()
 
     def mouseReleaseEvent(self, event):
-        self.last_pointer = None
+        if self.pressed_at is not None and not self.dragged and event.button()==Qt.LeftButton and self.volume is not None:
+            self.picked.emit(self.star_at(event.position()))
+        self.last_pointer = self.pressed_at = None
         event.accept()
 
     def wheelEvent(self, event):
