@@ -133,6 +133,7 @@ class CosmosDialog(QDialog):
         self.view.camera_changed.connect(self.reposition_labels)
         self.motion.toggled.connect(self.view.set_motion)
         self.error = QLabel()
+        self.error.setStyleSheet("QLabel { background-color:#101820; color:#e6ebef; padding:28px; font-size:15px; }")
         self.error.setWordWrap(True)
         self.error.setAlignment(Qt.AlignCenter)
         self.error.setTextFormat(Qt.PlainText)
@@ -246,6 +247,8 @@ class CosmosDialog(QDialog):
             self.showFullScreen()
 
     def toggle_clean(self):
+        if self.canvas.currentWidget() is self.error:
+            return
         self.clean = not self.clean
         self.top.setVisible(not self.clean)
         self.bottom.setVisible(not self.clean)
@@ -410,7 +413,7 @@ class CosmosDialog(QDialog):
             super().keyPressEvent(event)
 
     def refresh_archive(self,rows,tags,*,all_rows=None):
-        if not self.archive_mode:
+        if not self.archive_mode or self.canvas.currentWidget() is self.error:
             return
         first = self.catalog is None or not self.catalog.stars
         old = self.scope
@@ -597,11 +600,14 @@ class CosmosDialog(QDialog):
             self.toggle_clean()
         self.view.flight.stop()
         self.canvas.setCurrentWidget(self.error)
+        self.panel.hide()
+        self.bottom.hide()
         self.back.show()
         self.back.setFocus()
         if self.evolution:
             self.evolution.stop()
             self.evolution.hide()
         self.error.setText("此设备暂时无法显示三维预览。可点击“返回二维”继续查看学习星图。\n"+reason[:380])
-        for control in (self.scene,self.topic,self.reset,self.quality,self.observe,self.motion,self.search,self.options):
+        for control in (self.scene,self.topic,self.reset,self.quality,self.observe,self.motion,self.search,self.options,self.up):
+            control.hide()
             control.setEnabled(False)
