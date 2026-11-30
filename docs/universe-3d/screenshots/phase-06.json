@@ -1,0 +1,271 @@
+{
+  "system": "Windows-11-10.0.26300-SP0",
+  "sizes": {
+    "0": {
+      "open_including_fixture_and_settle_ms": 2365.8,
+      "0": {
+        "render_size": [
+          990,
+          585
+        ],
+        "switch_and_capture_ms": 300.923,
+        "frames": 36,
+        "median_ms": 3.738,
+        "p95_ms": 4.707,
+        "process_core_equivalents": 0.0
+      },
+      "1": {
+        "render_size": [
+          1275,
+          753
+        ],
+        "switch_and_capture_ms": 28.771,
+        "frames": 36,
+        "median_ms": 5.183,
+        "p95_ms": 28.225,
+        "process_core_equivalents": 0.11
+      },
+      "2": {
+        "render_size": [
+          1500,
+          886
+        ],
+        "switch_and_capture_ms": 26.057,
+        "frames": 36,
+        "median_ms": 5.756,
+        "p95_ms": 6.491,
+        "process_core_equivalents": 0.3
+      }
+    },
+    "1": {
+      "open_including_fixture_and_settle_ms": 1825.3,
+      "0": {
+        "render_size": [
+          990,
+          585
+        ],
+        "switch_and_capture_ms": 282.615,
+        "frames": 36,
+        "median_ms": 4.551,
+        "p95_ms": 5.893,
+        "process_core_equivalents": 0.55
+      },
+      "1": {
+        "render_size": [
+          1275,
+          753
+        ],
+        "switch_and_capture_ms": 37.409,
+        "frames": 36,
+        "median_ms": 6.168,
+        "p95_ms": 39.248,
+        "process_core_equivalents": 0.21
+      },
+      "2": {
+        "render_size": [
+          1500,
+          886
+        ],
+        "switch_and_capture_ms": 65.193,
+        "frames": 36,
+        "median_ms": 4.917,
+        "p95_ms": 12.69,
+        "process_core_equivalents": 0.23
+      }
+    },
+    "10": {
+      "open_including_fixture_and_settle_ms": 1479.4,
+      "0": {
+        "render_size": [
+          990,
+          585
+        ],
+        "switch_and_capture_ms": 120.856,
+        "frames": 36,
+        "median_ms": 3.372,
+        "p95_ms": 4.62,
+        "process_core_equivalents": 0.24
+      },
+      "1": {
+        "render_size": [
+          1275,
+          753
+        ],
+        "switch_and_capture_ms": 35.23,
+        "frames": 36,
+        "median_ms": 5.137,
+        "p95_ms": 6.657,
+        "process_core_equivalents": 0.33
+      },
+      "2": {
+        "render_size": [
+          1500,
+          886
+        ],
+        "switch_and_capture_ms": 28.277,
+        "frames": 36,
+        "median_ms": 5.018,
+        "p95_ms": 5.73,
+        "process_core_equivalents": 0.17
+      }
+    },
+    "100": {
+      "open_including_fixture_and_settle_ms": 1689.7,
+      "0": {
+        "render_size": [
+          990,
+          585
+        ],
+        "switch_and_capture_ms": 256.574,
+        "frames": 36,
+        "median_ms": 5.107,
+        "p95_ms": 55.582,
+        "process_core_equivalents": 0.08
+      },
+      "1": {
+        "render_size": [
+          1275,
+          753
+        ],
+        "switch_and_capture_ms": 27.334,
+        "frames": 36,
+        "median_ms": 5.006,
+        "p95_ms": 6.946,
+        "process_core_equivalents": 0.33
+      },
+      "2": {
+        "render_size": [
+          1500,
+          886
+        ],
+        "switch_and_capture_ms": 25.143,
+        "frames": 36,
+        "median_ms": 3.94,
+        "p95_ms": 10.888,
+        "process_core_equivalents": 0.09
+      }
+    },
+    "1000": {
+      "open_including_fixture_and_settle_ms": 1232.9,
+      "0": {
+        "render_size": [
+          990,
+          585
+        ],
+        "switch_and_capture_ms": 238.772,
+        "frames": 36,
+        "median_ms": 3.463,
+        "p95_ms": 7.799,
+        "process_core_equivalents": 0.44
+      },
+      "1": {
+        "render_size": [
+          1275,
+          753
+        ],
+        "switch_and_capture_ms": 27.53,
+        "frames": 36,
+        "median_ms": 4.281,
+        "p95_ms": 7.933,
+        "process_core_equivalents": 0.28
+      },
+      "2": {
+        "render_size": [
+          1500,
+          886
+        ],
+        "switch_and_capture_ms": 27.032,
+        "frames": 36,
+        "median_ms": 2.112,
+        "p95_ms": 5.39,
+        "process_core_equivalents": 0.13
+      }
+    },
+    "10000": {
+      "open_including_fixture_and_settle_ms": 2832.3,
+      "0": {
+        "render_size": [
+          990,
+          585
+        ],
+        "switch_and_capture_ms": 246.329,
+        "frames": 36,
+        "median_ms": 6.771,
+        "p95_ms": 18.161,
+        "process_core_equivalents": 0.21,
+        "surface": {
+          "frames": 36,
+          "median_ms": 3.193,
+          "p95_ms": 12.709,
+          "process_core_equivalents": 0.41
+        }
+      },
+      "1": {
+        "render_size": [
+          1275,
+          753
+        ],
+        "switch_and_capture_ms": 23.169,
+        "frames": 36,
+        "median_ms": 2.069,
+        "p95_ms": 7.784,
+        "process_core_equivalents": 0.29,
+        "surface": {
+          "frames": 36,
+          "median_ms": 3.174,
+          "p95_ms": 12.168,
+          "process_core_equivalents": 0.37
+        }
+      },
+      "2": {
+        "render_size": [
+          1500,
+          886
+        ],
+        "switch_and_capture_ms": 47.214,
+        "frames": 36,
+        "median_ms": 2.921,
+        "p95_ms": 23.404,
+        "process_core_equivalents": 0.0,
+        "surface": {
+          "frames": 36,
+          "median_ms": 5.241,
+          "p95_ms": 10.464,
+          "process_core_equivalents": 0.21
+        }
+      },
+      "pick_empty_ms": 4.082,
+      "pick_middle_ms": 4.561
+    }
+  },
+  "backend": "Intel(R) Iris(R) Xe Graphics / 3.3.0 - Build 32.0.101.6790",
+  "dpr": 1.5,
+  "moving": {
+    "seconds": 1.013,
+    "frames": 21,
+    "process_cores": 0.015
+  },
+  "minimized": {
+    "seconds": 1.213,
+    "frames": 0,
+    "process_cores": 0.0
+  },
+  "soak": {
+    "seconds": 120.114,
+    "recorded_ms": 120111,
+    "frames": 320,
+    "process_cores": 0.054,
+    "working_set_mib_first_median_last": [
+      435.3,
+      383.0,
+      363.5
+    ]
+  },
+  "hidden": {
+    "seconds": 1.209,
+    "frames": 0,
+    "process_cores": 0.0
+  },
+  "recreated_context": true,
+  "integrity": "ok"
+}
