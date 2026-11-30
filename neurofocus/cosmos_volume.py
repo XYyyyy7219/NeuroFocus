@@ -28,8 +28,10 @@ class Volume:
     extent: float
 
     @classmethod
-    def build(cls, catalog, tag=None):
+    def build(cls, catalog, tag=None, topic=None):
         stars = list(catalog.stars.values()) if tag is None else catalog.by_tag.get(tag,[])
+        if topic is not None:
+            stars = [star for star in stars if star.topic==topic]
         points = array("f")
         points.frombytes(archive_background())
         for s in stars:

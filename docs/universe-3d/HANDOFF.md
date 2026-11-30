@@ -1,7 +1,7 @@
 # 交接
 
-当前分支 feature/learning-universe-3d，二维回退基线 8f3bf03。A、B 均已批准，原话见[验收记录](ACCEPTANCE.md)。02 提交 559928c，03c 实机证据 1c2cc76，B 交付提交 6844abe。[视觉报告](reports/phase-03.md)保留了六档规模、截图与计时读数。
+A、B 均已批准。分支 feature/learning-universe-3d，二维基线 8f3bf03。上个恢复点 340bbec。04a 恢复时五小时和周额度分别剩余 99%、60%，既有三维测试 9/9。工作树原有未跟踪的 tools/Untitled-1.c 应继续保留。
 
-2026-11-30 收到“通过 B，继续 Phase 04”。恢复时已核对分支及干净工作树。官方查询显示五小时额度剩余 17%，周额度剩余 62%，按仓库规则在 04a 编码前保存并暂停。此次只更新 ACCEPTANCE.md、PROGRESS.md 和本文件。检查点提交主题为 `U3-04 Record gate B approval and checkpoint before camera navigation`。
+当前 04a 已实现全景、学科、显式主题和恒星导航，停靠镜头按范围保存，Esc 逐层恢复，Home 回到全景，过渡可中断。主要修改 cosmos_scene、cosmos_preview、cosmos_volume、cosmos_dialog，新增 tests/test_cosmos_explore.py。三维专项 11/11，含四层往返和主题失效回退。提交主题 `U3-04a Restore camera poses across archive depths`。
 
-最近一次全量验证为 03c 的 95/95（54.421 秒）；本次没有修改程序或重跑测试。下次恢复先查询当前额度，有余量时直接进入 04a。阅读 cosmos_scene.py、cosmos_preview.py、cosmos_dialog.py 的镜头与观测入口，以稳定活动键保存逐层进入前的镜头。首项验收使用临时档案从全景进入学科、主题和恒星，逐层返回，核对观察目标、角度和距离。B 已通过，无需再次确认。
+接下来 04b 实现点击摘要、双击聚焦、悬停及学科/主题/日志检索，在原生窗内验证坐标和键盘。然后 04c 接入原有日志和时间轴，收集本阶段原生证据。

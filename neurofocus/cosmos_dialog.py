@@ -15,6 +15,8 @@ class CosmosDialog(QDialog):
         self.catalog = None
         self.labels = []
         self.star_index = 0
+        self.scope = ()
+        self.cameras = {}
         self.setAttribute(Qt.WA_DeleteOnClose)
         self.setWindowTitle("NeuroFocus · 学习宇宙")
         self.resize(1000,710)
@@ -41,6 +43,16 @@ class CosmosDialog(QDialog):
         if not self.archive_mode:
             self.scene.addItems(["旋臂星系","恒星近景"])
         header.addWidget(self.scene)
+        self.topic = QComboBox()
+        self.topic.setAccessibleName("主题星团")
+        self.topic.setMaximumWidth(180)
+        self.topic.hide()
+        header.addWidget(self.topic)
+        self.up = QPushButton("上一级")
+        self.up.setToolTip("返回上一级（Esc）")
+        self.up.clicked.connect(self.ascend)
+        self.up.hide()
+        header.addWidget(self.up)
         header.addStretch()
         self.observe = QPushButton("观测恒星")
         self.observe.clicked.connect(self.observe_star)
@@ -80,36 +92,96 @@ class CosmosDialog(QDialog):
         footer.addWidget(QLabel("亮点为活动，云气为尘埃    ·    左拖旋转   右拖平移   滚轮缩放"
                                if self.archive_mode else "左拖旋转   右拖平移   滚轮缩放"))
         layout.addLayout(footer)
+        self.view.panorama_requested.connect(self.panorama)
+        self.topic.currentIndexChanged.connect(self.choose_topic)
         self.scene.currentIndexChanged.connect(self.set_scene)
         self.quality.currentIndexChanged.connect(self.view.set_quality)
         self.reset.clicked.connect(self.view.home)
         self.view.failed.connect(self.show_failure, Qt.QueuedConnection)
         if self.archive_mode:
+            self.view.allow_flight = not parent.h.w.ctrl.settings.sky_low_motion
             self.refresh_archive(rows,tags)
         else:
             self.set_scene(0)
+
+    def valid_scope(self,scope):
+        if len(scope)==2:
+            return scope in self.catalog.topics
+        return not scope or scope[0] in self.catalog.galaxies
+
+    def set_selectors(self):
+        tag = self.scope[0] if self.scope else None
+        with QSignalBlocker(self.scene):
+            self.scene.setCurrentIndex(max(0,self.scene.findData(tag)) if tag is not None else 0)
+        with QSignalBlocker(self.topic):
+            self.topic.clear()
+            self.topic.addItem("全部主题",None)
+            for _,name in sorted(key for key in self.catalog.topics if key[0]==tag):
+                self.topic.addItem(name,name)
+            if len(self.scope)==2:
+                self.topic.setCurrentIndex(self.topic.findData(self.scope[1]))
+        self.topic.setVisible(self.topic.count()>1)
+
+    def navigate(self,scope,*,restore=False):
+        if not self.valid_scope(scope):
+            return
+        view = self.view
+        origin = view.orbit.copy()
+        if view.anchor is None:
+            self.cameras[self.scope] = origin
+        self.scope = scope
+        self.set_selectors()
+        self.load_volume(True)
+        destination = self.cameras.get(scope,view.orbit) if restore else view.orbit
+        view.move_camera(origin,destination)
+
+    def choose_topic(self):
+        if self.scope:
+            name = self.topic.currentData()
+            self.navigate((self.scope[0],name) if name else self.scope[:1],restore=name is None)
+
+    def ascend(self):
+        if self.view.anchor is not None:
+            self.navigate(self.scope,restore=True)
+        elif self.scope:
+            self.navigate(self.scope[:-1],restore=True)
+        else:
+            self.close()
+
+    def panorama(self):
+        self.navigate(())
+
+    def reject(self):
+        if self.archive_mode and (self.scope or self.view.anchor is not None):
+            self.ascend()
+        else:
+            super().reject()
 
     def refresh_archive(self,rows,tags):
         if not self.archive_mode:
             return
         first = self.catalog is None or not self.catalog.stars
-        old = self.scene.currentData()
+        old = self.scope
         self.catalog = Catalog.project(rows,tags)
         with QSignalBlocker(self.scene):
             self.scene.clear()
             self.scene.addItem("宇宙全景",None)
             for key,g in sorted(self.catalog.galaxies.items()):
                 self.scene.addItem(g.name+(" · 已归档" if g.archived else ""),key)
-            self.scene.setCurrentIndex(max(0,self.scene.findData(old)) if old is not None else 0)
-        self.load_volume(first or self.scene.currentData()!=old)
+        self.cameras = {key:value for key,value in self.cameras.items() if self.valid_scope(key)}
+        while not self.valid_scope(self.scope):
+            self.scope = self.scope[:-1]
+        self.set_selectors()
+        self.load_volume(first or self.scope!=old)
 
     def load_volume(self,reframe):
         key = self.scene.currentData()
-        v = Volume.build(self.catalog,key)
+        name = self.scope[1] if len(self.scope)==2 else None
+        v = Volume.build(self.catalog,key,name)
         old = self.view.anchor
         if old and not reframe:
             updated = self.catalog.stars.get(old.key)
-            if updated is None or (key is not None and updated.activity.tag!=key):
+            if updated is None or (key is not None and updated.activity.tag!=key) or (name and name!=updated.topic):
                 reframe = True
             else:
                 self.view.orbit.target += QVector3D(*updated.position)-QVector3D(*old.position)
@@ -123,7 +195,7 @@ class CosmosDialog(QDialog):
             self.source.setText(origin+" · 当前范围还没有学习活动")
         else:
             prefix = FORMS[self.catalog.galaxies[key].form] if key is not None else f"{len(self.catalog.galaxies)} 个学科"
-            self.source.setText(f"{origin} · {prefix} · {len(v.stars):,} 次活动")
+            self.source.setText(f"{origin} · {name or prefix} · {len(v.stars):,} 次活动")
         self.scope_summary = self.source.text()
         self.reposition_labels()
         self.view.setFocus()
@@ -133,8 +205,15 @@ class CosmosDialog(QDialog):
         if stars:
             star = stars[self.star_index%len(stars)]
             self.star_index += 1
-            self.view.focus_star(star)
-            self.view.setFocus()
+            self.enter_star(star)
+
+    def enter_star(self,star):
+        origin = self.view.orbit.copy()
+        if self.view.anchor is None:
+            self.cameras[self.scope] = origin
+        self.view.focus_star(star)
+        self.view.move_camera(origin,self.view.orbit)
+        self.view.setFocus()
 
     def rebuild_labels(self,tag):
         for widget,_ in self.labels:
@@ -157,6 +236,7 @@ class CosmosDialog(QDialog):
         star = self.view.anchor
         if self.archive_mode:
             self.observe.setText("下一颗" if star else "观测恒星")
+            self.up.setVisible(bool(self.scope) or star is not None)
             self.motion.setEnabled(star is not None)
             if star:
                 a = star.activity
@@ -193,7 +273,8 @@ class CosmosDialog(QDialog):
 
     def set_scene(self, index):
         if self.archive_mode:
-            self.load_volume(True)
+            tag = self.scene.currentData()
+            self.navigate((tag,) if tag is not None else (),restore=tag is None)
             return
         self.view.set_scene(index == 1)
         self.source.setText("模拟星面 · 渲染实验" if index else "模拟星系 · 10,000 个测试星点")

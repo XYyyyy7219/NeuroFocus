@@ -21,6 +21,16 @@ class Orbit:
     distance: float = 48.0
     target: QVector3D = field(default_factory=QVector3D)
 
+    def copy(self):
+        return Orbit(self.yaw,self.pitch,self.distance,QVector3D(self.target))
+
+    def towards(self, other, fraction):
+        turn = (other.yaw-self.yaw+pi)%(2*pi)-pi
+        return Orbit(self.yaw+turn*fraction,
+                     self.pitch+(other.pitch-self.pitch)*fraction,
+                     self.distance*(other.distance/self.distance)**fraction,
+                     self.target+(other.target-self.target)*fraction)
+
     def basis(self):
         radial = QVector3D(cos(self.pitch)*sin(self.yaw), sin(self.pitch), cos(self.pitch)*cos(self.yaw))
         right = QVector3D(cos(self.yaw), 0, -sin(self.yaw))

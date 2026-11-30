@@ -2,7 +2,7 @@
 from math import radians, tan
 from time import perf_counter
 
-from PySide6.QtCore import Qt, Signal, QTimer
+from PySide6.QtCore import Qt, Signal, QTimer, QVariantAnimation, QEasingCurve
 from PySide6.QtGui import QSurfaceFormat, QVector3D
 from PySide6.QtOpenGL import QOpenGLBuffer, QOpenGLShader, QOpenGLShaderProgram, QOpenGLVertexArrayObject
 from PySide6.QtOpenGLWidgets import QOpenGLWidget
@@ -20,6 +20,7 @@ GL_ONE, GL_ONE_MINUS_SRC_COLOR, GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA = 1, 0x0301
 class CosmosView(QOpenGLWidget):
     failed = Signal(str)
     camera_changed = Signal()
+    panorama_requested = Signal()
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -32,6 +33,15 @@ class CosmosView(QOpenGLWidget):
         self.setFocusPolicy(Qt.StrongFocus)
         self.setAccessibleName("三维实验视口")
         self.orbit = Orbit()
+        self.flight = QVariantAnimation(self)
+        self.flight.setStartValue(0.)
+        self.flight.setEndValue(1.)
+        self.flight.setDuration(300)
+        self.flight.setEasingCurve(QEasingCurve.InOutCubic)
+        self.flight.valueChanged.connect(self.advance_flight)
+        self.flight.finished.connect(self.finish_flight)
+        self.flight_from = self.flight_to = None
+        self.allow_flight = True
         self.quality = 1
         self.close_up = False
         self.volume = None
@@ -222,13 +232,35 @@ class CosmosView(QOpenGLWidget):
 
     def hideEvent(self,event):
         super().hideEvent(event)
+        self.flight.stop()
         self.sync_motion()
 
     def showEvent(self,event):
         super().showEvent(event)
         self.sync_motion()
 
+    def move_camera(self, origin, destination):
+        self.flight.stop()
+        self.flight_from, self.flight_to = origin.copy(), destination.copy()
+        if self.allow_flight and self.isVisible() and not self.window().isMinimized():
+            self.orbit = origin.copy()
+            self.flight.start()
+        else:
+            self.finish_flight()
+
+    def advance_flight(self, value):
+        if self.flight_from is not None:
+            self.orbit = self.flight_from.towards(self.flight_to,value)
+            self.camera_changed.emit()
+            self.update()
+
+    def finish_flight(self):
+        self.orbit = self.flight_to.copy()
+        self.camera_changed.emit()
+        self.update()
+
     def focus_star(self,star,distances=4.3):
+        self.flight.stop()
         self.anchor = star
         self.anchor_index = self.volume.stars.index(star)
         self.orbit = Orbit(distance=star.radius*distances,target=QVector3D(*star.position))
@@ -246,6 +278,7 @@ class CosmosView(QOpenGLWidget):
         self.update()
 
     def home(self):
+        self.flight.stop()
         if self.volume is None:
             self.set_scene(self.close_up)
         else:
@@ -273,6 +306,7 @@ class CosmosView(QOpenGLWidget):
         self.update()
 
     def zoom_by(self, amount):
+        self.flight.stop()
         single = self.volume.stars[0] if self.volume is not None and len(self.volume.stars)==1 else None
         focus = self.anchor or single
         minimum = focus.radius*1.55 if focus is not None else .025
@@ -290,6 +324,7 @@ class CosmosView(QOpenGLWidget):
         self.update()
 
     def mousePressEvent(self, event):
+        self.flight.stop()
         if event.button() in (Qt.LeftButton,Qt.RightButton):
             self.setFocus()
             self.last_pointer = event.position()
@@ -318,9 +353,12 @@ class CosmosView(QOpenGLWidget):
         event.accept()
 
     def keyPressEvent(self, event):
+        self.flight.stop()
         key = event.key()
         turns = {Qt.Key_Left:(-12,0),Qt.Key_Right:(12,0),Qt.Key_Up:(0,10),Qt.Key_Down:(0,-10)}
-        if key == Qt.Key_Home:
+        if key == Qt.Key_Home and self.volume is not None:
+            self.panorama_requested.emit()
+        elif key == Qt.Key_Home:
             self.home()
         elif key in turns:
             dx, dy = turns[key]
