@@ -1,0 +1,20 @@
+{
+  "backend": "Intel(R) Iris(R) Xe Graphics / 3.3.0 - Build 32.0.101.6790",
+  "dates": {
+    "2023-03-04": {
+      "activities": 2,
+      "effective_ms": 1500000
+    },
+    "2024-06-15": {
+      "activities": 600,
+      "effective_ms": 1401120000
+    },
+    "2025-09-28": {
+      "activities": 1200,
+      "effective_ms": 2805000000
+    }
+  },
+  "palette_roundtrip": true,
+  "calendar": true,
+  "integrity": "ok"
+}
