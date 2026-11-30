@@ -24,6 +24,8 @@ class Settings:
     notify: bool = True
     tray: bool = True
     sky_low_motion: bool = False
+    cosmos_quality: int = 1
+    cosmos_flight_ms: int = 300
     literary: bool = True
     literary_focus: bool = True
     literary_frequency: str = "每日一则"
@@ -37,7 +39,7 @@ class Settings:
         cuts=(self.calendar_low,self.calendar_mid,self.calendar_high)
         if any(type(n) is not int for n in cuts) or not 0<cuts[0]<cuts[1]<cuts[2]<=1440:
             raise ValueError("日历阈值须按升序排列，范围 1–1440 分钟")
-        for name, bounds in LIMITS.items():
+        for name, bounds in {**LIMITS,"cosmos_quality":(0,2),"cosmos_flight_ms":(0,700)}.items():
             value = getattr(self, name)
             if type(value) is not int or not bounds[0] <= value <= bounds[1]:
                 raise ValueError(name)

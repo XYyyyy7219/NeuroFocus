@@ -1,5 +1,6 @@
 """Build the packed GPU buffer once per change of archive scope."""
 from array import array
+from collections import defaultdict
 from dataclasses import dataclass
 from math import dist, sqrt
 from functools import lru_cache
@@ -26,6 +27,7 @@ class Volume:
     dust_count: int
     center: tuple
     extent: float
+    sectors: dict
 
     @classmethod
     def build(cls, catalog, tag=None, topic=None, subject_colors=False):
@@ -38,7 +40,9 @@ class Volume:
         if subject_colors:
             for key,g in catalog.galaxies.items():
                 palette[key] = tuple(int(g.color[i:i+2],16)/255 for i in (1,3,5))
+        sectors = defaultdict(list)
         for s in stars:
+            sectors[tuple(int(coord//3) for coord in s.position)].append(s)
             points.extend((*s.position,*palette.get(s.activity.tag,s.color),2*s.radius,s.surface_seed))
         galaxy_ids = catalog.galaxies if tag is None else (tag,)
         dust_count = 0
@@ -60,4 +64,4 @@ class Volume:
             extent = max(dist(center,s.position)+s.radius for s in stars)
         else:
             center,extent = (0.,0.,0.),1.
-        return cls(points.tobytes(),stars,dust_count,center,extent)
+        return cls(points.tobytes(),stars,dust_count,center,extent,dict(sectors))

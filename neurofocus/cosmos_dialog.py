@@ -96,6 +96,13 @@ class CosmosDialog(QDialog):
             self.options_menu.addAction("筛选学科与日期",lambda:parent.filters(parent=self))
             self.options_menu.addAction("导出当前视野 PNG",self.save_image)
             self.options_menu.addAction("导出全部学习记录…",parent.h.w.stats.export)
+            camera_menu = self.options_menu.addMenu("镜头过渡")
+            for duration,name in ((0,"即时"),(180,"快速"),(300,"标准"),(550,"缓慢")):
+                camera_menu.addAction(name,lambda checked=False,ms=duration:self.set_flight_speed(ms))
+            self.reduce_motion = self.options_menu.addAction("减少动态效果")
+            self.reduce_motion.setCheckable(True)
+            self.reduce_motion.setChecked(parent.h.w.ctrl.settings.sky_low_motion)
+            self.reduce_motion.toggled.connect(self.set_reduced_motion)
         self.options_menu.addAction("全屏探索　F11",self.toggle_fullscreen)
         self.options_menu.addAction("纯净观测　F9",self.toggle_clean)
         for index,label in enumerate(("低画质","中画质","高画质")):
@@ -185,10 +192,27 @@ class CosmosDialog(QDialog):
             for seq,fn in (("Ctrl+F",self.find_target),("F",self.focus_selected),("F9",self.toggle_clean),("F11",self.toggle_fullscreen)):
                 shortcut = QShortcut(QKeySequence(seq),self)
                 shortcut.activated.connect(fn)
-            self.view.allow_flight = not parent.h.w.ctrl.settings.sky_low_motion
+            settings = parent.h.w.ctrl.settings
+            self.quality.setCurrentIndex(settings.cosmos_quality)
+            self.view.flight.setDuration(settings.cosmos_flight_ms)
+            self.view.allow_flight = not settings.sky_low_motion and settings.cosmos_flight_ms>0
+            self.quality.currentIndexChanged.connect(lambda i:parent.h.w.configure(cosmos_quality=i))
             self.refresh_archive(rows,tags)
         else:
             self.set_scene(0)
+
+    def set_flight_speed(self,ms):
+        self.parent().h.w.configure(cosmos_flight_ms=ms)
+        self.view.flight.setDuration(ms)
+        self.view.allow_flight = ms>0 and not self.reduce_motion.isChecked()
+
+    def set_reduced_motion(self,on):
+        self.parent().low_motion(on)
+        self.view.allow_flight = not on and self.view.flight.duration()>0
+        if on:
+            self.view.flight.stop()
+            self.motion.setChecked(False)
+        self.reposition_labels()
 
     def toggle_map(self,checked):
         self.view.flight.stop()
@@ -474,7 +498,7 @@ class CosmosDialog(QDialog):
                 self.sync_panel()
             self.observe.setText("下一颗" if star else "观测恒星")
             self.up.setVisible(bool(self.scope) or star is not None)
-            self.motion.setEnabled(star is not None)
+            self.motion.setEnabled(star is not None and not self.reduce_motion.isChecked())
             if star:
                 a = star.activity
                 label = star.topic or self.catalog.galaxies[a.tag].name

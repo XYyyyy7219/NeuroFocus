@@ -2,9 +2,9 @@
 from math import radians, tan
 from time import perf_counter
 
-from PySide6.QtCore import Qt, Signal, QTimer, QVariantAnimation, QEasingCurve
+from PySide6.QtCore import Qt, Signal, QTimer, QVariantAnimation, QEasingCurve, QSize
 from PySide6.QtGui import QSurfaceFormat, QVector3D
-from PySide6.QtOpenGL import QOpenGLBuffer, QOpenGLShader, QOpenGLShaderProgram, QOpenGLVertexArrayObject
+from PySide6.QtOpenGL import QOpenGLFramebufferObject, QOpenGLBuffer, QOpenGLShader, QOpenGLShaderProgram, QOpenGLVertexArrayObject
 from PySide6.QtOpenGLWidgets import QOpenGLWidget
 from shiboken6 import delete
 
@@ -55,7 +55,8 @@ class CosmosView(QOpenGLWidget):
         self.backend = ""
         self.failure = ""
         self.programs = {}
-        self.buffer = self.vao = None
+        self.buffer = self.vao = self.scaled_buffer = None
+        self.render_size = (0,0)
         self.last_pointer = None
         self.pressed_at = None
         self.dragged = False
@@ -130,6 +131,7 @@ class CosmosView(QOpenGLWidget):
 
     def release_resources(self):
         self.makeCurrent()
+        self.release_scaled_buffer()
         if self.buffer:
             self.buffer.destroy()
         if self.vao:
@@ -166,11 +168,31 @@ class CosmosView(QOpenGLWidget):
         self.gl.glDrawArrays(GL_TRIANGLES,0,3)
         program.release()
 
+    def release_scaled_buffer(self):
+        if self.scaled_buffer is not None:
+            delete(self.scaled_buffer)
+            self.scaled_buffer = None
+
     def paintGL(self):
         if self.failure or not self.vao:
             return
         dpr = self.devicePixelRatioF()
         width, height = max(1,round(self.width()*dpr)), max(1,round(self.height()*dpr))
+        output_width,output_height = width,height
+        scale = (.66,.85,1.)[self.quality] if self.volume is not None else 1.
+        if scale<1.:
+            size = QSize(max(1,round(width*scale)),max(1,round(height*scale)))
+            if self.scaled_buffer is None or self.scaled_buffer.size()!=size:
+                self.release_scaled_buffer()
+                self.scaled_buffer = QOpenGLFramebufferObject(size,QOpenGLFramebufferObject.Depth)
+            if self.scaled_buffer.isValid() and self.scaled_buffer.bind():
+                width,height = size.width(),size.height()
+            else:
+                self.release_scaled_buffer()
+                self.gl.glBindFramebuffer(0x8D40,self.defaultFramebufferObject())
+        else:
+            self.release_scaled_buffer()
+        self.render_size = (width,height)
         self.gl.glViewport(0,0,width,height)
         self.vao.bind()
         if self.pending_upload:
@@ -208,6 +230,14 @@ class CosmosView(QOpenGLWidget):
             self.screen_pass("surface",width/height)
         self.gl.glDisable(GL_BLEND)
         self.vao.release()
+        if self.scaled_buffer is not None:
+            extra = self.context().extraFunctions()
+            dest = self.defaultFramebufferObject()
+            extra.glBindFramebuffer(0x8CA8,self.scaled_buffer.handle())  # GL_READ_FRAMEBUFFER
+            extra.glBindFramebuffer(0x8CA9,dest)  # GL_DRAW_FRAMEBUFFER
+            extra.glBlitFramebuffer(0,0,width,height,0,0,output_width,output_height,0x4000,0x2601)
+            extra.glBindFramebuffer(0x8D40,dest)
+            self.gl.glViewport(0,0,output_width,output_height)
         self.frames += 1
 
     def draw_archive_stars(self,width,height):
@@ -351,6 +381,7 @@ class CosmosView(QOpenGLWidget):
 
     def set_quality(self, index):
         self.quality = index
+        self.animation.setInterval((67,41,33)[index])
         self.update()
 
     def star_at(self,pos):
