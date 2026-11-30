@@ -1,0 +1,11 @@
+{
+  "baseline": "8f3bf0372c8757fae33db06c227f58c19abbe5e5",
+  "activities": 2,
+  "effective_ms": 40000,
+  "archived_tag": true,
+  "journal": true,
+  "leap_midnight": true,
+  "sql_dump_equal": true,
+  "settings_bytes_equal": true,
+  "integrity": "ok"
+}

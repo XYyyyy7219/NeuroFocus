@@ -11,4 +11,6 @@ try {
     }
     & $Python -m PyInstaller --noconfirm --clean --onedir --windowed @assets --noupx --name NeuroFocus --icon "$PSScriptRoot/NeuroFocus.ico" --distpath $Destination --workpath $BuildDirectory --specpath $BuildDirectory NeuroFocus.py
     if ($LASTEXITCODE -ne 0) { throw "Packaging failed" }
+    & $Python tools/windows_bundle_docs.py (Join-Path $Destination "NeuroFocus")
+    if ($LASTEXITCODE -ne 0) { throw "Could not include runtime notices and guide" }
 } finally { Pop-Location }
