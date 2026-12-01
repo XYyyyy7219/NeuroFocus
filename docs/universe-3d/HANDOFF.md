@@ -1,5 +1,7 @@
 # 交接
 
+**2026-12-01 最新检查点。** RC2 源码提交为 `5581998`。已核对 `build/gate07-rc2-package.log`，101 项测试全部通过，用时 545.528 秒，PyInstaller 完成输出至 `dist/gate-C-rc2/NeuroFocus`。本次恢复查询时五小时额度剩余 99%，周额度剩余 15%，依项目规则暂停。D 盘 Candidates 中只有 RC1；目前的 07-frozen 图片和 phase-07-package.json 等冻结版证据仍属于 RC1。恢复时从 RC2 压缩、D 盘解压和运行 EXE 自检开始，用 RC2 截图和哈希替换 RC1 证据，再完成 C 报告。已有未提交文档和证据保留。此检查点提交主题为 `U3-07c Checkpoint the completed RC2 build before frozen validation`。
+
 分支 `feature/learning-universe-3d`。二维回退基线 8f3bf03；A、B 已批准。[进度](PROGRESS.md)和[验收记录](ACCEPTANCE.md)指向各阶段报告。已有未跟踪的 `tools/Untitled-1.c` 属于工作区原有文件。
 
 - 04 实机验收 906e489，05 实机验收 670eceb，06 性能矩阵 70ce91e。
