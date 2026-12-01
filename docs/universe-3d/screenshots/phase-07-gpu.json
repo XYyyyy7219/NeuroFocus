@@ -1,0 +1,44 @@
+[
+  {
+    "sample": 1,
+    "busiest_engine_percent": 5.0,
+    "dedicated_bytes": 0.0,
+    "shared_bytes": 209006592.0,
+    "engine_instances": 13
+  },
+  {
+    "sample": 2,
+    "busiest_engine_percent": 9.0,
+    "dedicated_bytes": 0.0,
+    "shared_bytes": 209018880.0,
+    "engine_instances": 13
+  },
+  {
+    "sample": 3,
+    "busiest_engine_percent": 10.0,
+    "dedicated_bytes": 0.0,
+    "shared_bytes": 208760832.0,
+    "engine_instances": 13
+  },
+  {
+    "sample": 4,
+    "busiest_engine_percent": 6.0,
+    "dedicated_bytes": 0.0,
+    "shared_bytes": 208760832.0,
+    "engine_instances": 13
+  },
+  {
+    "sample": 5,
+    "busiest_engine_percent": 6.0,
+    "dedicated_bytes": 0.0,
+    "shared_bytes": 208498688.0,
+    "engine_instances": 13
+  },
+  {
+    "sample": 6,
+    "busiest_engine_percent": 9.0,
+    "dedicated_bytes": 0.0,
+    "shared_bytes": 208498688.0,
+    "engine_instances": 13
+  }
+]

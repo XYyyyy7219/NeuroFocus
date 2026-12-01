@@ -1,0 +1,11 @@
+{
+  "archive": "NeuroFocus-Windows-x64-3.0-RC2.zip",
+  "zip_sha256": "47db42d1c29e621fc52972e86c602e1c99ec4b076533c661a7047370071e6ece",
+  "zip_bytes": 44763518,
+  "exe_sha256": "1bf31b2a8ea6ee5d917f72c50cdecee05804b6dc92aa7e61907791b88476a68e",
+  "exe_bytes": 2781810,
+  "files": 217,
+  "verified_extracted_files": 217,
+  "frozen": true,
+  "resumed_frames": 12
+}

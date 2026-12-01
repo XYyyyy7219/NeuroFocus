@@ -1,0 +1,38 @@
+{
+  "success": true,
+  "platform": "windows",
+  "focus_engine": true,
+  "cosmos": {
+    "backend": "Intel(R) Iris(R) Xe Graphics / 3.3.0 - Build 32.0.101.6790",
+    "activities": 19,
+    "effective_ms": 28921288,
+    "render_sizes": [
+      [
+        709,
+        573
+      ],
+      [
+        913,
+        738
+      ],
+      [
+        1074,
+        868
+      ]
+    ],
+    "journal": true,
+    "clean_export": true,
+    "simulated_fallback": true,
+    "minimized_frames": 0,
+    "resumed_frames": 12
+  },
+  "calendar": true,
+  "archive": true,
+  "immersive_sky": true,
+  "deep_sky": true,
+  "literature": true,
+  "frozen": true,
+  "history_rows": 1,
+  "tag_distribution": true,
+  "tray_available": true
+}

@@ -1,5 +1,9 @@
 # 架构与边界
 
+## Learning Universe 3.0
+
+统计、时间轴和三维视口共用 SQLite 学习档案。`cosmos_catalog` 以稳定标签 ID、主题文字与活动键决定空间位置；`cosmos_volume` 将档案天体、背景星和尘埃填入原生 OpenGL 缓冲。`cosmos_selection` 对可见空间分块进行屏幕拾取，`cosmos_preview` 管理相机、着色程序、动画时钟与图形资源。`cosmos_dialog` 通过原有档案接口读写日志，`cosmos_evolution` 与原档案共用截止日期。二维入口在驱动不支持三维时仍可访问。[关键技术决策](docs/universe-3d/DECISIONS.md) · [数据、渲染与交互验收](docs/universe-3d/reports/phase-07.md)
+
 ## Focus Engine 2.0
 
 Windows 四种内置模式与自定义方案共享 Engine 的毫秒边界循环。Profile 描述计时方向、随机微休息、轮组和休息选择；Controller 决定运行时切换、恢复与自动续轮。每个会话保存创建时的完整快照。模式分布读取既有学习片段，并按档案的活动边界分组。设计细节、状态边界与新增表见[计时引擎](docs/design/focus-engine-v2.md)，界面示例见[模式界面设计](docs/design/focus-mode-ui.md)。

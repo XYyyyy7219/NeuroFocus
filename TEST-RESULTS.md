@@ -1,5 +1,9 @@
 # 验证结果
 
+## Windows 3.0 RC2 · 三维学习宇宙
+
+RC2 全量回归 101/101 通过，耗时 545.528 秒。D 盘解压出的 217 个文件逐一校验一致，实际运行其中的 EXE 验证了专注计时、档案、三档渲染、最小化恢复、PNG 导出和模拟图形故障后的二维回退。五分钟并行计时、旧档案逐表比对和硬件覆盖范围见[最终报告](docs/universe-3d/reports/phase-07.md)。
+
 ## Windows 2.3.0 · Focus Engine 2.0
 
 Windows 打包前全量执行 86 项测试，51.035 秒，全部通过。新增 12 项计时与存储测试、4 项界面联动测试。原生 Windows EXE 使用隔离数据完成五种模式、标签、日历、档案、文学文案、星图和托盘冒烟检查。[实际结果与复现方式](docs/testing/focus-engine-test-report.md) · [十张界面图](docs/design/focus-mode-ui.md)

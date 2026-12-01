@@ -1,0 +1,140 @@
+{
+  "backend": "Intel(R) Iris(R) Xe Graphics / 3.3.0 - Build 32.0.101.6790",
+  "elapsed_ms": 300005,
+  "focus_ms": 290005,
+  "micro_ms": 10000,
+  "samples": [
+    {
+      "step": 1,
+      "minimized": false,
+      "visible": true,
+      "timer_active": true,
+      "exposed": true,
+      "size": [
+        716,
+        579
+      ],
+      "frames": 620,
+      "working_set_mib": 343.0
+    },
+    {
+      "step": 2,
+      "minimized": false,
+      "visible": true,
+      "timer_active": true,
+      "exposed": true,
+      "size": [
+        716,
+        579
+      ],
+      "frames": 609,
+      "working_set_mib": 342.9
+    },
+    {
+      "step": 3,
+      "minimized": false,
+      "visible": true,
+      "timer_active": true,
+      "exposed": true,
+      "size": [
+        716,
+        579
+      ],
+      "frames": 594,
+      "working_set_mib": 344.4
+    },
+    {
+      "step": 4,
+      "minimized": false,
+      "visible": true,
+      "timer_active": true,
+      "exposed": true,
+      "size": [
+        716,
+        579
+      ],
+      "frames": 596,
+      "working_set_mib": 344.6
+    },
+    {
+      "step": 5,
+      "minimized": false,
+      "visible": true,
+      "timer_active": true,
+      "exposed": true,
+      "size": [
+        716,
+        579
+      ],
+      "frames": 599,
+      "working_set_mib": 345.0
+    },
+    {
+      "step": 6,
+      "minimized": true,
+      "visible": true,
+      "timer_active": false,
+      "exposed": true,
+      "size": [
+        716,
+        579
+      ],
+      "frames": 0,
+      "working_set_mib": 313.5
+    },
+    {
+      "step": 7,
+      "minimized": true,
+      "visible": true,
+      "timer_active": false,
+      "exposed": true,
+      "size": [
+        716,
+        579
+      ],
+      "frames": 0,
+      "working_set_mib": 313.5
+    },
+    {
+      "step": 8,
+      "minimized": false,
+      "visible": true,
+      "timer_active": true,
+      "exposed": true,
+      "size": [
+        716,
+        579
+      ],
+      "frames": 597,
+      "working_set_mib": 332.7
+    },
+    {
+      "step": 9,
+      "minimized": false,
+      "visible": true,
+      "timer_active": true,
+      "exposed": true,
+      "size": [
+        716,
+        579
+      ],
+      "frames": 592,
+      "working_set_mib": 333.1
+    },
+    {
+      "step": 10,
+      "minimized": false,
+      "visible": true,
+      "timer_active": true,
+      "exposed": true,
+      "size": [
+        716,
+        579
+      ],
+      "frames": 595,
+      "working_set_mib": 333.3
+    }
+  ],
+  "working_set_median_mib": 338.1,
+  "integrity": "ok"
+}
