@@ -2,11 +2,11 @@
 
 中文离线专注计时器。默认一轮为 90 分钟，学习期间每隔随机 3～5 分钟休息 10 秒。专注周期结束后转入 20 分钟长休息，下一轮由使用者开始。程序不会预告下次微休息的时间。
 
-## Windows 3.0 候选版 · 学习宇宙
+## Windows 3.0.0 · 学习宇宙
 
 从「学习档案 → 学习星图 → ··· → 三维学习宇宙」进入。一个学科是一座星系，填写相同主题的活动会聚成星团。每颗数据恒星关联一项有效学习活动，可以双击打开日志，或沿时间轴回到过去某天的星空。程序在本地读取原学习档案。原生 OpenGL 视口按需打开，原二维入口继续可用。[中文操作指南](使用说明.md#三维学习宇宙) · [最终验收](docs/universe-3d/reports/phase-07.md) · [源码调研](docs/universe-3d/research/source-review.md)
 
-候选包解压后运行目录内的 `NeuroFocus.exe`，与同目录的 `_internal` 一起使用。初次评估可放入独立的可写目录。正式版下载链接及旧版本说明见下文。
+解压完整的 Windows 便携包，运行目录内的 `NeuroFocus.exe`。[下载 Windows 3.0.0](https://github.com/XYyyyy7219/NeuroFocus/releases/tag/windows-v3.0.0)
 
 ## 平台和功能
 
@@ -24,7 +24,7 @@ Windows 2.2 在专注页与学习星图中加入文学文案。内置《九州�
 
 Windows 2.3 加入 Focus Engine 2.0。点表盘上方的模式名称，可选择随机微休息、番茄工作法、连续专注、自由正向计时，或保存多个自定义方案。在「学习统计 → 专注模式」可按日期比较各模式的实际学习时长与使用轮数。[模式选择实机图](docs/screenshots/focus-engine/mode-selector.png) · [Flowtime 实机图](docs/screenshots/focus-engine/flowtime.png) · [设计与数据口径](docs/design/focus-engine-v2.md) · [源码调研](docs/research/focus-mode-research.md) · [测试报告](docs/testing/focus-engine-test-report.md)
 
-[下载 Windows 2.3 便携版](https://github.com/XYyyyy7219/NeuroFocus/releases/tag/windows-v2.3.0)。解压到可写目录，双击 `NeuroFocus.exe`。升级前正常退出程序，备份原目录的 `data` 文件夹，将新版程序和运行库解压到原目录。
+[历史版本 Windows 2.3](https://github.com/XYyyyy7219/NeuroFocus/releases/tag/windows-v2.3.0)。解压到可写目录，双击 `NeuroFocus.exe`。升级前正常退出程序，备份原目录的 `data` 文件夹，将新版程序和运行库解压到原目录。
 
 Windows 11 x64 版支持托盘、悬浮小窗、置顶、可试听提示音和通知。Android 8.0 及以上版本提供适合触屏的界面和前台计时。两端各自在本地保存设置和学习记录，可按日、周、月查看实际专注时长，并导出 CSV。
 
